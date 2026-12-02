@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,6 +18,7 @@ const enrichQueue = "watchily:jobs:enrich"
 type EnrichPayload struct {
 	TitleID   string `json:"title_id"`
 	TitleType string `json:"title_type"`
+	Country   string `json:"country,omitempty"`
 }
 
 type Queue struct {
@@ -33,7 +35,12 @@ func (q *Queue) EnqueueEnrich(ctx context.Context, titleID, titleType string) er
 	if q == nil || q.rdb == nil {
 		return nil
 	}
-	b, err := json.Marshal(EnrichPayload{TitleID: titleID, TitleType: titleType})
+	country := "MX"
+	if len(titleType) == 2 && strings.ToUpper(titleType) == titleType {
+		// callers sometimes pass country in the second arg
+		country = titleType
+	}
+	b, err := json.Marshal(EnrichPayload{TitleID: titleID, TitleType: titleType, Country: country})
 	if err != nil {
 		return err
 	}
@@ -70,20 +77,39 @@ func (q *Queue) RunWorker(ctx context.Context) {
 }
 
 func (q *Queue) processEnrich(ctx context.Context, p EnrichPayload) error {
-	sources, err := q.streaming.Sources(ctx, p.TitleID, "MX")
+	country := strings.ToUpper(strings.TrimSpace(p.Country))
+	if country == "" {
+		country = "MX"
+	}
+	details, err := q.streaming.Details(ctx, p.TitleID)
 	if err != nil {
 		return err
 	}
-	payload, err := json.Marshal(map[string]any{"sources": sources})
+	sources, err := q.streaming.Sources(ctx, p.TitleID, country)
+	if err != nil {
+		return err
+	}
+	if details == nil {
+		details = map[string]any{}
+	}
+	if len(sources) > 0 {
+		anySources := make([]any, 0, len(sources))
+		for _, src := range sources {
+			anySources = append(anySources, src)
+		}
+		details["sources"] = anySources
+	}
+	details["id"] = p.TitleID
+	payload, err := json.Marshal(details)
 	if err != nil {
 		return err
 	}
 	_, err = q.pool.Exec(ctx, `
 		INSERT INTO title_availability_cache (title_id, country_code, payload, refreshed_at)
-		VALUES ($1, 'MX', $2::jsonb, now())
+		VALUES ($1, $2, $3::jsonb, now())
 		ON CONFLICT (title_id, country_code) DO UPDATE
 		SET payload = EXCLUDED.payload, refreshed_at = now()
-	`, p.TitleID, string(payload))
+	`, p.TitleID, country, string(payload))
 	if err != nil {
 		return fmt.Errorf("cache upsert: %w", err)
 	}

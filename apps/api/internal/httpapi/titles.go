@@ -1,14 +1,18 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/auth"
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/streaming"
 )
+
+const availabilityCacheTTL = 24 * time.Hour
 
 func toUnifiedTitle(t streaming.Title) map[string]any {
 	return map[string]any{
@@ -293,6 +297,86 @@ func (s *Server) handleTitleSources(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"sources": sources, "country": country})
 }
 
+func isHydratedTitle(title map[string]any) bool {
+	name, _ := title["name"].(string)
+	poster, _ := title["poster"].(string)
+	return strings.TrimSpace(name) != "" || strings.HasPrefix(poster, "http")
+}
+
+func (s *Server) readAvailabilityCache(ctx context.Context, ids []string, country string) map[string]map[string]any {
+	out := map[string]map[string]any{}
+	if s.pool == nil || len(ids) == 0 {
+		return out
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT title_id, payload
+		FROM title_availability_cache
+		WHERE country_code = $1
+		  AND title_id = ANY($2)
+		  AND refreshed_at > now() - make_interval(secs => $3)
+	`, country, ids, int(availabilityCacheTTL.Seconds()))
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var titleID string
+		var raw []byte
+		if err := rows.Scan(&titleID, &raw); err != nil {
+			continue
+		}
+		var payload map[string]any
+		if err := json.Unmarshal(raw, &payload); err != nil || payload == nil {
+			continue
+		}
+		normalized := normalizeDetails(payload, titleID)
+		if !isHydratedTitle(normalized) {
+			continue
+		}
+		out[titleID] = normalized
+	}
+	return out
+}
+
+func (s *Server) writeAvailabilityCache(ctx context.Context, country string, title map[string]any) {
+	if s.pool == nil || title == nil {
+		return
+	}
+	id := asString(title["id"])
+	if id == "" || !isHydratedTitle(title) {
+		return
+	}
+	payload, err := json.Marshal(title)
+	if err != nil {
+		return
+	}
+	_, _ = s.pool.Exec(ctx, `
+		INSERT INTO title_availability_cache (title_id, country_code, payload, refreshed_at)
+		VALUES ($1, $2, $3::jsonb, now())
+		ON CONFLICT (title_id, country_code) DO UPDATE
+		SET payload = EXCLUDED.payload, refreshed_at = now()
+	`, id, country, string(payload))
+}
+
+func (s *Server) fetchAndNormalizeTitle(ctx context.Context, id, country string) (map[string]any, error) {
+	details, err := s.streaming.Details(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if sources, err := s.streaming.Sources(ctx, id, country); err == nil && len(sources) > 0 {
+		anySources := make([]any, 0, len(sources))
+		for _, src := range sources {
+			anySources = append(anySources, src)
+		}
+		details["sources"] = anySources
+	}
+	normalized := normalizeDetails(details, id)
+	if !isHydratedTitle(normalized) {
+		return nil, fmt.Errorf("empty title %s", id)
+	}
+	return normalized, nil
+}
+
 func (s *Server) handleLibraryEnrich(w http.ResponseWriter, r *http.Request) {
 	_, ok := auth.UserIDFromContext(r.Context())
 	if !ok {
@@ -314,7 +398,7 @@ func (s *Server) handleLibraryEnrich(w http.ResponseWriter, r *http.Request) {
 		if len(body.IDs) > 24 {
 			body.IDs = body.IDs[:24]
 		}
-		titles := make([]map[string]any, 0, len(body.IDs))
+		ids := make([]string, 0, len(body.IDs))
 		seen := map[string]struct{}{}
 		for _, id := range body.IDs {
 			id = strings.TrimSpace(id)
@@ -325,24 +409,21 @@ func (s *Server) handleLibraryEnrich(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			seen[id] = struct{}{}
-			details, err := s.streaming.Details(r.Context(), id)
+			ids = append(ids, id)
+		}
+
+		cached := s.readAvailabilityCache(r.Context(), ids, country)
+		titles := make([]map[string]any, 0, len(ids))
+		for _, id := range ids {
+			if hit, ok := cached[id]; ok {
+				titles = append(titles, hit)
+				continue
+			}
+			normalized, err := s.fetchAndNormalizeTitle(r.Context(), id, country)
 			if err != nil {
 				continue
 			}
-			if sources, err := s.streaming.Sources(r.Context(), id, country); err == nil && len(sources) > 0 {
-				anySources := make([]any, 0, len(sources))
-				for _, src := range sources {
-					anySources = append(anySources, src)
-				}
-				details["sources"] = anySources
-			}
-			normalized := normalizeDetails(details, id)
-			// Skip empty stubs that would leave the tile pending forever.
-			name, _ := normalized["name"].(string)
-			poster, _ := normalized["poster"].(string)
-			if strings.TrimSpace(name) == "" && !strings.HasPrefix(poster, "http") {
-				continue
-			}
+			s.writeAvailabilityCache(r.Context(), country, normalized)
 			titles = append(titles, normalized)
 			if s.jobs != nil {
 				_ = s.jobs.EnqueueEnrich(r.Context(), id, country)

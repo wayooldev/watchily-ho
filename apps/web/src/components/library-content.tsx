@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
@@ -81,7 +88,40 @@ import { useBatchedInteractionState } from "@/hooks/use-batched-interaction-stat
 import { useTvMode } from "@/components/tv-mode-context";
 
 const COLLAPSED_KEY = "watchily.library.collapsed";
-const ENRICH_BATCH = 8;
+const ENRICH_BATCH = 12;
+const ENRICH_SEED = 16;
+
+function EnrichOnVisible({
+  titleId,
+  enabled,
+  onVisible,
+  children,
+}: {
+  titleId: string;
+  enabled: boolean;
+  onVisible: (id: string) => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!enabled || !ref.current) return;
+    const node = ref.current;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          onVisible(titleId);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "240px 0px" },
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, [enabled, onVisible, titleId]);
+
+  return <div ref={ref}>{children}</div>;
+}
 
 interface Props {
   sections: ListSection[];
@@ -162,6 +202,7 @@ function SortableListSection({
   onListsChange,
   onTitlesDragEnd,
   interaction,
+  onRequestEnrich,
 }: {
   section: ListSection;
   isCollapsed: boolean;
@@ -180,6 +221,7 @@ function SortableListSection({
   onListsChange: () => void;
   onTitlesDragEnd: (listId: string, event: DragEndEvent) => void;
   interaction: SharedInteractionProps;
+  onRequestEnrich: (id: string) => void;
 }) {
   const t = useTranslations("library");
   const {
@@ -313,22 +355,29 @@ function SortableListSection({
               onListsChange={onListsChange}
               onTitlesDragEnd={onTitlesDragEnd}
               interaction={interaction}
+              onRequestEnrich={onRequestEnrich}
             />
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
               {section.titles.map((title) => (
-                <TitleTile
+                <EnrichOnVisible
                   key={title.id}
-                  title={title}
-                  watchStatus={statusMap[title.id] ?? null}
-                  showWatchStatus
-                  onWatchStatusChange={onWatchStatusChange}
-                  onListsChange={onListsChange}
-                  listIds={interaction.memberships[title.id] ?? []}
-                  membershipKnown={interaction.membershipKnown(title.id)}
-                  interactionStateShared={interaction.shared}
-                  interactionLoading={interaction.loading}
-                />
+                  titleId={String(title.id)}
+                  enabled={!isLibraryTitleHydrated(title)}
+                  onVisible={onRequestEnrich}
+                >
+                  <TitleTile
+                    title={title}
+                    watchStatus={statusMap[title.id] ?? null}
+                    showWatchStatus
+                    onWatchStatusChange={onWatchStatusChange}
+                    onListsChange={onListsChange}
+                    listIds={interaction.memberships[title.id] ?? []}
+                    membershipKnown={interaction.membershipKnown(title.id)}
+                    interactionStateShared={interaction.shared}
+                    interactionLoading={interaction.loading}
+                  />
+                </EnrichOnVisible>
               ))}
             </div>
           )}
@@ -347,6 +396,7 @@ function SortableTitlesGrid({
   onListsChange,
   onTitlesDragEnd,
   interaction,
+  onRequestEnrich,
 }: {
   listId: string;
   titles: UnifiedTitle[];
@@ -356,6 +406,7 @@ function SortableTitlesGrid({
   onListsChange: () => void;
   onTitlesDragEnd: (listId: string, event: DragEndEvent) => void;
   interaction: SharedInteractionProps;
+  onRequestEnrich: (id: string) => void;
 }) {
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -379,15 +430,21 @@ function SortableTitlesGrid({
       <SortableContext items={titleIds} strategy={rectSortingStrategy}>
         <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
           {titles.map((title) => (
-            <SortableTitleTile
+            <EnrichOnVisible
               key={title.id}
-              listId={listId}
-              title={title}
-              watchStatus={statusMap[title.id] ?? null}
-              onWatchStatusChange={onWatchStatusChange}
-              onListsChange={onListsChange}
-              interaction={interaction}
-            />
+              titleId={String(title.id)}
+              enabled={!isLibraryTitleHydrated(title)}
+              onVisible={onRequestEnrich}
+            >
+              <SortableTitleTile
+                listId={listId}
+                title={title}
+                watchStatus={statusMap[title.id] ?? null}
+                onWatchStatusChange={onWatchStatusChange}
+                onListsChange={onListsChange}
+                interaction={interaction}
+              />
+            </EnrichOnVisible>
           ))}
         </div>
       </SortableContext>
@@ -569,41 +626,61 @@ export function LibraryContent({
   }, [initialStatusMap]);
 
   useEffect(() => {
-    setPendingIds(initialPendingIds);
-  }, [initialPendingIds]);
+    // Persist hydrated tiles so refresh can paint posters immediately.
+    if (!effectiveScope || effectiveScope === "anon") return;
+    try {
+      const key = `watchily:library-boot:${effectiveScope}`;
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        sections?: ListSection[];
+        prefs?: LibraryPrefs;
+        statusMap?: StatusMap;
+        providerIds?: string[];
+        country?: string;
+      };
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          ...parsed,
+          sections,
+          statusMap,
+          country,
+          savedAt: Date.now(),
+        }),
+      );
+    } catch {
+      // ignore
+    }
+  }, [country, effectiveScope, sections, statusMap]);
 
-  useEffect(() => {
-    const stubIds = initialSections.flatMap((section) =>
-      section.titles.filter((t) => !isLibraryTitleHydrated(t)).map((t) => t.id),
-    );
-    const queue = [...new Set([...initialPendingIds, ...stubIds])];
-    if (queue.length === 0) return;
+  const requestedEnrichRef = useRef<Set<string>>(new Set());
+  const enrichQueueRef = useRef<string[]>([]);
+  const enrichRunningRef = useRef(false);
+  const [enrichBusy, setEnrichBusy] = useState(false);
+  const [pendingEnrichCount, setPendingEnrichCount] = useState(0);
 
-    let cancelled = false;
-
-    const run = async () => {
-      let nextIndex = 0;
-      const worker = async () => {
-        while (!cancelled) {
-          const batch = queue.slice(nextIndex, nextIndex + ENRICH_BATCH);
-          nextIndex += ENRICH_BATCH;
-          if (batch.length === 0) return;
-          let data: LibraryEnrichmentResponse;
-          try {
-            data = await enrichTitles(batch);
-          } catch (error) {
-            console.error("[library/enrich]", error);
-            continue;
-          }
-          if (cancelled) return;
-          const titles = data.titles ?? [];
-          if (titles.length === 0) continue;
-          const map = new Map(
-            titles.map((t) => {
-              const id = String(t.id);
-              return [id, { ...t, id }] as const;
-            }),
-          );
+  const pumpEnrichQueue = useCallback(async () => {
+    if (enrichRunningRef.current) return;
+    enrichRunningRef.current = true;
+    setEnrichBusy(true);
+    try {
+      while (enrichQueueRef.current.length > 0) {
+        const batch = enrichQueueRef.current.splice(0, ENRICH_BATCH);
+        setPendingEnrichCount(enrichQueueRef.current.length);
+        let data: LibraryEnrichmentResponse = { titles: [] };
+        try {
+          data = await enrichTitles(batch);
+        } catch (error) {
+          console.error("[library/enrich]", error);
+        }
+        const map = new Map(
+          (data.titles ?? []).map((t) => {
+            const id = String(t.id);
+            return [id, { ...t, id }] as const;
+          }),
+        );
+        if (map.size > 0) {
           setSections((prev) =>
             prev.map((section) => ({
               ...section,
@@ -613,17 +690,46 @@ export function LibraryContent({
               }),
             })),
           );
-          setPendingIds((prev) => prev.filter((id) => !map.has(String(id))));
         }
-      };
-      await Promise.all([worker(), worker()]);
-    };
+        // Clear attempted ids even on partial/empty responses.
+        setPendingIds((prev) =>
+          prev.filter((id) => !batch.includes(String(id))),
+        );
+      }
+    } finally {
+      enrichRunningRef.current = false;
+      setPendingEnrichCount(enrichQueueRef.current.length);
+      setEnrichBusy(false);
+    }
+  }, [enrichTitles]);
 
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [enrichTitles, initialPendingIds, initialSections]);
+  const requestEnrich = useCallback(
+    (id: string) => {
+      const key = String(id);
+      if (!key || requestedEnrichRef.current.has(key)) return;
+      requestedEnrichRef.current.add(key);
+      enrichQueueRef.current.push(key);
+      setPendingEnrichCount(enrichQueueRef.current.length);
+      void pumpEnrichQueue();
+    },
+    [pumpEnrichQueue],
+  );
+
+  useEffect(() => {
+    // Seed first visible stubs so above-the-fold tiles hydrate immediately.
+    const stubIds = [
+      ...new Set(
+        initialSections.flatMap((section) =>
+          section.titles
+            .filter((t) => !isLibraryTitleHydrated(t))
+            .map((t) => String(t.id)),
+        ),
+      ),
+    ];
+    for (const id of stubIds.slice(0, ENRICH_SEED)) {
+      requestEnrich(id);
+    }
+  }, [initialSections, requestEnrich]);
 
   const persistPrefs = useCallback(
     async (patch: Partial<LibraryPrefs>) => {
@@ -1161,7 +1267,7 @@ export function LibraryContent({
     );
   }
 
-  const showUpdating = enrichMutation.isPending || pendingIds.length > 0;
+  const showUpdating = enrichBusy || pendingEnrichCount > 0;
 
   return (
     <div className="space-y-8">
@@ -1249,6 +1355,7 @@ export function LibraryContent({
                     onListsChange={() => router.refresh()}
                     onTitlesDragEnd={onTitlesDragEnd}
                     interaction={sharedInteraction}
+                    onRequestEnrich={requestEnrich}
                   />
                 );
               })}
