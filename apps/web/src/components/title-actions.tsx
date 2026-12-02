@@ -50,16 +50,37 @@ export function TitleActions({
 
   const likedQuery = useQuery({
     queryKey: queryKeys.likes(titleId, scope),
-    queryFn: async (): Promise<LikesResponse> =>
-      (await fetch(`/api/likes?ids=${encodeURIComponent(titleId)}`)).json(),
+    queryFn: async (): Promise<LikesResponse> => {
+      const data = await (
+        await fetch(`/api/likes?ids=${encodeURIComponent(titleId)}`)
+      ).json();
+      if (Array.isArray(data?.likedIds)) {
+        return { likedIds: data.likedIds.map(String) };
+      }
+      const likes = Array.isArray(data?.likes) ? data.likes : [];
+      return {
+        likedIds: likes
+          .map((row: { title_id?: string; titleId?: string }) =>
+            String(row.title_id ?? row.titleId ?? ""),
+          )
+          .filter(Boolean),
+      };
+    },
     enabled: scope !== undefined && scope !== null,
   });
   const watchQuery = useQuery({
     queryKey: queryKeys.watchStatus(titleId, scope),
-    queryFn: async (): Promise<WatchStatusResponse> =>
-      (
+    queryFn: async (): Promise<WatchStatusResponse> => {
+      const data = await (
         await fetch(`/api/watch-status?ids=${encodeURIComponent(titleId)}`)
-      ).json(),
+      ).json();
+      return {
+        statuses:
+          data?.statuses && typeof data.statuses === "object"
+            ? data.statuses
+            : {},
+      };
+    },
     enabled: scope !== undefined && scope !== null,
   });
   const listsQuery = useQuery({
@@ -70,10 +91,17 @@ export function TitleActions({
   });
   const membershipQuery = useQuery({
     queryKey: queryKeys.membership(titleId, scope),
-    queryFn: async (): Promise<MembershipResponse> =>
-      (
+    queryFn: async (): Promise<MembershipResponse> => {
+      const data = await (
         await fetch(`/api/lists/items?title_id=${encodeURIComponent(titleId)}`)
-      ).json(),
+      ).json();
+      return {
+        listIdsByTitle:
+          data?.listIdsByTitle && typeof data.listIdsByTitle === "object"
+            ? data.listIdsByTitle
+            : {},
+      };
+    },
     enabled: bookmarkOpen && scope !== undefined && scope !== null,
   });
 
@@ -155,10 +183,11 @@ export function TitleActions({
     },
   });
 
-  const liked = likedQuery.data?.likedIds.includes(titleId) ?? false;
-  const watchStatus = watchQuery.data?.statuses[titleId] ?? null;
+  const liked = likedQuery.data?.likedIds?.includes(String(titleId)) ?? false;
+  const watchStatus = watchQuery.data?.statuses?.[String(titleId)] ?? null;
   const lists = listsQuery.data?.lists ?? [];
-  const listIdsForTitle = membershipQuery.data?.listIdsByTitle[titleId] ?? [];
+  const listIdsForTitle =
+    membershipQuery.data?.listIdsByTitle?.[String(titleId)] ?? [];
 
   const toggleLike = async () => {
     try {

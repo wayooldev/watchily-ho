@@ -43,16 +43,17 @@ const VIA_HOST_RE = /\(\s*via\b/i;
 
 /** Text before "(via …)" so channel hosts do not steal the brand match. */
 function brandNameForMatch(providerName: string): string {
-  const viaIdx = providerName.search(VIA_HOST_RE);
+  const safe = providerName || "";
+  const viaIdx = safe.search(VIA_HOST_RE);
   if (viaIdx >= 0) {
-    const brand = providerName.slice(0, viaIdx).trim();
-    return brand || providerName;
+    const brand = safe.slice(0, viaIdx).trim();
+    return brand || safe;
   }
-  return providerName;
+  return safe;
 }
 
 export function isViaChannelSource(providerName: string): boolean {
-  return VIA_HOST_RE.test(providerName);
+  return VIA_HOST_RE.test(providerName || "");
 }
 
 /**
@@ -60,16 +61,17 @@ export function isViaChannelSource(providerName: string): boolean {
  * (e.g. "MAX (via Amazon Prime)" → "hbo_max").
  */
 export function canonicalProviderId(providerName: string): string {
-  const brandPart = brandNameForMatch(providerName);
+  const safe = providerName || "";
+  const brandPart = brandNameForMatch(safe);
   for (const id of CANONICAL_MATCH_ORDER) {
     const matcher = PROVIDER_MATCHERS[id];
     if (matcher?.test(brandPart)) return id;
   }
   for (const id of CANONICAL_MATCH_ORDER) {
     const matcher = PROVIDER_MATCHERS[id];
-    if (matcher?.test(providerName)) return id;
+    if (matcher?.test(safe)) return id;
   }
-  return providerName.toLowerCase().replace(/\s+/g, "");
+  return safe.toLowerCase().replace(/\s+/g, "") || "unknown";
 }
 
 /** Display label for a source: canonical brand name when known. */

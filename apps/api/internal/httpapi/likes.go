@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/auth"
 )
@@ -10,33 +11,62 @@ import (
 func (s *Server) handleLikesGet(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
 	if !ok {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		writeJSON(w, http.StatusOK, map[string]any{"likedIds": []string{}})
 		return
 	}
-	rows, err := s.pool.Query(r.Context(), `
-		SELECT title_id, title_type, created_at
-		FROM likes WHERE user_id = $1 ORDER BY created_at DESC
-	`, userID)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "query"})
-		return
+
+	idsParam := strings.TrimSpace(r.URL.Query().Get("ids"))
+	idList := make([]string, 0)
+	if idsParam != "" {
+		for _, part := range strings.Split(idsParam, ",") {
+			id := strings.TrimSpace(part)
+			if id != "" {
+				idList = append(idList, id)
+			}
+		}
 	}
-	defer rows.Close()
-	type like struct {
-		TitleID   string `json:"title_id"`
-		TitleType string `json:"title_type"`
-	}
-	out := make([]like, 0)
-	for rows.Next() {
-		var l like
-		var created any
-		if err := rows.Scan(&l.TitleID, &l.TitleType, &created); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "scan"})
+
+	likedIds := make([]string, 0)
+	if len(idList) > 0 {
+		rows, err := s.pool.Query(r.Context(), `
+			SELECT title_id
+			FROM likes
+			WHERE user_id = $1 AND title_id = ANY($2)
+		`, userID, idList)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "query"})
 			return
 		}
-		out = append(out, l)
+		defer rows.Close()
+		for rows.Next() {
+			var titleID string
+			if err := rows.Scan(&titleID); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "scan"})
+				return
+			}
+			likedIds = append(likedIds, titleID)
+		}
+	} else {
+		rows, err := s.pool.Query(r.Context(), `
+			SELECT title_id
+			FROM likes WHERE user_id = $1 ORDER BY created_at DESC
+		`, userID)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "query"})
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var titleID string
+			if err := rows.Scan(&titleID); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "scan"})
+				return
+			}
+			likedIds = append(likedIds, titleID)
+		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"likes": out})
+
+	writeJSON(w, http.StatusOK, map[string]any{"likedIds": likedIds})
 }
 
 type likeBody struct {
@@ -44,7 +74,7 @@ type likeBody struct {
 	TitleType string `json:"title_type"`
 }
 
-func (s *Server) handleLikesPut(w http.ResponseWriter, r *http.Request) {
+func (s *Server) upsertLike(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
 	if !ok {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
@@ -74,6 +104,14 @@ func (s *Server) handleLikesPut(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) handleLikesPut(w http.ResponseWriter, r *http.Request) {
+	s.upsertLike(w, r)
+}
+
+func (s *Server) handleLikesPost(w http.ResponseWriter, r *http.Request) {
+	s.upsertLike(w, r)
+}
+
 func (s *Server) handleLikesDelete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
 	if !ok {
@@ -82,15 +120,12 @@ func (s *Server) handleLikesDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	titleID := r.URL.Query().Get("title_id")
 	if titleID == "" {
-		var body likeBody
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		titleID = body.TitleID
-	}
-	if titleID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "title_id required"})
 		return
 	}
-	_, err := s.pool.Exec(r.Context(), `DELETE FROM likes WHERE user_id=$1 AND title_id=$2`, userID, titleID)
+	_, err := s.pool.Exec(r.Context(), `
+		DELETE FROM likes WHERE user_id=$1 AND title_id=$2
+	`, userID, titleID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "delete"})
 		return

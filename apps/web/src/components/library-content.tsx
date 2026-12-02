@@ -1190,7 +1190,13 @@ export function LibraryContent({
           </div>
 
           {showUpdating ? (
-            <p className="text-xs text-muted-foreground">{t("updating")}</p>
+            <p className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <span
+                className="inline-block size-3 animate-spin rounded-full border-2 border-white/20 border-t-primary"
+                aria-hidden
+              />
+              {t("updating")}
+            </p>
           ) : null}
         </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
@@ -367,8 +367,12 @@ export function TitleTile({
 }) {
   const t = useTranslations("common");
   const { reduceMotion } = useTvMode();
+  const [posterLoaded, setPosterLoaded] = useState(false);
   const pending = title.sources === undefined && !title.poster && !title.name;
   const posterUrl = title.poster?.startsWith("http") ? title.poster : undefined;
+  useEffect(() => {
+    setPosterLoaded(false);
+  }, [posterUrl]);
   const subSources = title.sources
     ? dedupeSubscriptionSourcesByBrand(title.sources)
     : [];
@@ -412,20 +416,26 @@ export function TitleTile({
         <Link
           href={`/title/${encodeURIComponent(String(title.id))}`}
           className="absolute inset-0 z-0 block"
+          aria-label={title.name || t("loading")}
         >
-          {pending ? (
+          {(pending || (posterUrl && !posterLoaded)) && (
             <div
-              className="absolute inset-0 animate-pulse bg-white/8"
+              className="absolute inset-0 z-[1] animate-pulse bg-gradient-to-br from-white/15 via-white/5 to-white/10"
               aria-hidden
             />
-          ) : posterUrl ? (
+          )}
+          {pending ? null : posterUrl ? (
             <Image
               src={posterUrl}
               alt={title.name}
               fill
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
+              className={`object-cover transition-all duration-300 group-hover:scale-105 ${
+                posterLoaded ? "opacity-100" : "opacity-0"
+              }`}
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               unoptimized
+              onLoad={() => setPosterLoaded(true)}
+              onError={() => setPosterLoaded(true)}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-muted-foreground">

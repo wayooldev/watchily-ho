@@ -193,6 +193,54 @@ func (s *Server) handleListItemsReorder(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// GET /api/lists/items?title_ids=a,b or ?title_id=a — membership map for current user.
+func (s *Server) handleListsItemsMembershipGet(w http.ResponseWriter, r *http.Request) {
+	userID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		writeJSON(w, http.StatusOK, map[string]any{"listIdsByTitle": map[string][]string{}})
+		return
+	}
+	raw := r.URL.Query().Get("title_ids")
+	if raw == "" {
+		raw = r.URL.Query().Get("title_id")
+	}
+	titleIDs := make([]string, 0)
+	for _, part := range strings.Split(raw, ",") {
+		id := strings.TrimSpace(part)
+		if id != "" {
+			titleIDs = append(titleIDs, id)
+		}
+	}
+	listIdsByTitle := map[string][]string{}
+	for _, id := range titleIDs {
+		listIdsByTitle[id] = []string{}
+	}
+	if len(titleIDs) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"listIdsByTitle": listIdsByTitle})
+		return
+	}
+	rows, err := s.pool.Query(r.Context(), `
+		SELECT li.title_id, li.list_id::text
+		FROM list_items li
+		INNER JOIN lists l ON l.id = li.list_id
+		WHERE l.user_id = $1 AND li.title_id = ANY($2)
+	`, userID, titleIDs)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "query"})
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var titleID, listID string
+		if err := rows.Scan(&titleID, &listID); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "scan"})
+			return
+		}
+		listIdsByTitle[titleID] = append(listIdsByTitle[titleID], listID)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"listIdsByTitle": listIdsByTitle})
+}
+
 func (s *Server) handleListsReorder(w http.ResponseWriter, r *http.Request) {
 	userID, ok := auth.UserIDFromContext(r.Context())
 	if !ok {
