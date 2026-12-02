@@ -1,22 +1,20 @@
 import { setupClerkTestingToken } from "@clerk/testing/playwright";
 import { expect, test } from "@playwright/test";
-import fs from "node:fs";
-import path from "node:path";
-
-const tokenFile = path.join(process.cwd(), "playwright/.clerk/bearer.txt");
-const SEED_LIST_NAME = "E2E Seed List";
-const SEED_TITLE_ID = "1393701";
-
-function bearerHeaders(): Record<string, string> {
-  const token = fs.readFileSync(tokenFile, "utf8").trim();
-  return { Authorization: `Bearer ${token}` };
-}
+import {
+  SEED_LIST_NAME,
+  bearerHeaders,
+  ensureSeedLibrary,
+  refreshBearerToken,
+} from "./helpers/auth";
 
 test.describe("Clerk session (authenticated)", () => {
   test("profile + lists API return the signed-in test user data", async ({
+    page,
     request,
   }) => {
-    const headers = bearerHeaders();
+    const token = await refreshBearerToken(page);
+    const headers = bearerHeaders(token);
+    await ensureSeedLibrary(request, headers);
 
     const profileRes = await request.get("/api/profile", { headers });
     expect(profileRes.status()).toBe(200);
@@ -29,39 +27,26 @@ test.describe("Clerk session (authenticated)", () => {
 
     const listsRes = await request.get("/api/lists", { headers });
     expect(listsRes.status()).toBe(200);
-    let lists = (await listsRes.json()).lists as Array<{
+    const lists = (await listsRes.json()).lists as Array<{
       id: string;
       name: string;
       item_count: number;
     }>;
-
-    let seed = lists.find((l) => l.name === SEED_LIST_NAME);
-    if (!seed) {
-      const created = await request.post("/api/lists", {
-        headers,
-        data: { name: SEED_LIST_NAME },
-      });
-      expect(created.status()).toBe(200);
-      seed = (await created.json()) as { id: string; name: string; item_count: number };
-      const item = await request.post(`/api/lists/${seed.id}/items`, {
-        headers,
-        data: { title_id: SEED_TITLE_ID, title_type: "movie" },
-      });
-      expect(item.status()).toBe(200);
-      lists = (await (await request.get("/api/lists", { headers })).json())
-        .lists;
-      seed = lists.find((l) => l.name === SEED_LIST_NAME);
-    }
-
+    const seed = lists.find((l) => l.name === SEED_LIST_NAME);
     expect(seed, "expected seeded library list for E2E user").toBeTruthy();
     expect(seed!.item_count).toBeGreaterThanOrEqual(1);
   });
 
-  test("likes API accepts the signed-in Clerk session", async ({ request }) => {
-    const res = await request.get("/api/likes", { headers: bearerHeaders() });
+  test("likes API accepts the signed-in Clerk session", async ({
+    page,
+    request,
+  }) => {
+    const token = await refreshBearerToken(page);
+    const res = await request.get("/api/likes", {
+      headers: bearerHeaders(token),
+    });
     expect(res.status()).toBe(200);
     const body = await res.json();
-    // Prefer likedIds (Vite client contract); tolerate legacy { likes: [] }.
     if (Array.isArray(body.likedIds)) {
       expect(body.likedIds.length).toBeGreaterThanOrEqual(0);
     } else {
@@ -69,7 +54,10 @@ test.describe("Clerk session (authenticated)", () => {
     }
   });
 
-  test("library UI shows signed-in user lists", async ({ page }) => {
+  test("library UI shows signed-in user lists", async ({ page, request }) => {
+    const token = await refreshBearerToken(page);
+    await ensureSeedLibrary(request, bearerHeaders(token));
+
     await setupClerkTestingToken({ page });
     await page.goto("/library", { waitUntil: "domcontentloaded" });
     await expect(
@@ -88,9 +76,11 @@ test.describe("Clerk session (authenticated)", () => {
   });
 
   test("can like and unlike a title via API (mutation)", async ({
+    page,
     request,
   }) => {
-    const headers = bearerHeaders();
+    const token = await refreshBearerToken(page);
+    const headers = bearerHeaders(token);
     const titleId = `e2e-movie-${Date.now()}`;
     const put = await request.put("/api/likes", {
       headers,

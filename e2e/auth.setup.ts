@@ -53,5 +53,15 @@ setup("authenticate and save storage state", async ({ page }) => {
   });
   expect(likes.status(), "expected signed-in /api/likes").toBe(200);
 
+  // Seed platforms so library/search UI is not blocked by empty provider filter.
+  const providers = await page.request.put("/api/profile/providers", {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      providerIds: ["netflix", "disney_plus", "amazon_prime", "hbo_max"],
+    },
+  });
+  expect(providers.status(), "expected seed providers").toBe(200);
+
   await page.context().storageState({ path: authFile });
 });
+

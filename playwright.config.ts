@@ -84,7 +84,8 @@ export default defineConfig({
     webServer: {
       command: `bun run --cwd apps/web dev -- --host 127.0.0.1 --port ${port}`,
       url: baseURL,
-      reuseExistingServer: process.env.PW_REUSE_SERVER === "1",
+      reuseExistingServer:
+        process.env.PW_REUSE_SERVER === "1" || !process.env.CI,
       timeout: 180_000,
       env: {
         ...process.env,
