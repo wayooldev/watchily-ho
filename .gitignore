@@ -49,11 +49,17 @@ Watchily.wgt
 *.wgt
 *.pem
 
-# debug
+# debug / crash dumps
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+bun-debug.log*
+*.log
+hs_err_pid*.log
+replay_pid*.log
+**/hs_err_pid*.log
+**/replay_pid*.log
 
 # env files (can opt-in for committing if needed)
 .env*
