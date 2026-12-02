@@ -72,6 +72,130 @@ func saShowIDFromWatchmodeDetails(details map[string]any) string {
 	return kind + "/" + tmdbStr
 }
 
+func HasSources(title map[string]any) bool {
+	if title == nil {
+		return false
+	}
+	switch v := title["sources"].(type) {
+	case []any:
+		return len(v) > 0
+	case []map[string]any:
+		return len(v) > 0
+	default:
+		return false
+	}
+}
+
+func mergeSAOntoMeta(meta, sa map[string]any) map[string]any {
+	if meta == nil {
+		return sa
+	}
+	if sa == nil {
+		return meta
+	}
+	out := map[string]any{}
+	for k, v := range meta {
+		out[k] = v
+	}
+	if sources, ok := sa["sources"]; ok {
+		out["sources"] = sources
+	}
+	out["availabilitySource"] = "sa"
+	if name, _ := out["name"].(string); strings.TrimSpace(name) == "" {
+		if n, _ := sa["name"].(string); n != "" {
+			out["name"] = n
+		}
+	}
+	if poster, _ := out["poster"].(string); strings.TrimSpace(poster) == "" {
+		if p, _ := sa["poster"].(string); p != "" {
+			out["poster"] = p
+		}
+	}
+	if overview, _ := out["overview"].(string); strings.TrimSpace(overview) == "" {
+		if o, _ := sa["overview"].(string); o != "" {
+			out["overview"] = o
+		}
+	}
+	return out
+}
+
+// AttachSAAvailability fills sources via Streaming Availability using imdb/tmdb/name hints.
+func (c *Client) AttachSAAvailability(ctx context.Context, appTitleID, country string, meta map[string]any) map[string]any {
+	if country == "" {
+		country = "MX"
+	}
+	if meta == nil {
+		meta = map[string]any{"id": appTitleID}
+	}
+	if HasSources(meta) && fmt.Sprint(meta["availabilitySource"]) == "sa" {
+		return meta
+	}
+
+	// Direct external ids.
+	for _, key := range []string{"imdb_id", "imdbId"} {
+		if id := strings.TrimSpace(fmt.Sprint(meta[key])); strings.HasPrefix(strings.ToLower(id), "tt") {
+			if sa := c.saGetShow(ctx, id, country, appTitleID); sa != nil {
+				return mergeSAOntoMeta(meta, sa)
+			}
+		}
+	}
+	if saID := saShowIDFromWatchmodeDetails(meta); saID != "" {
+		if sa := c.saGetShow(ctx, saID, country, appTitleID); sa != nil {
+			return mergeSAOntoMeta(meta, sa)
+		}
+	}
+	if LooksLikeExternalShowID(appTitleID) {
+		if sa := c.saGetShow(ctx, appTitleID, country, appTitleID); sa != nil {
+			return mergeSAOntoMeta(meta, sa)
+		}
+	}
+
+	name := firstString(meta, "name", "title", "original_title", "originalName")
+	if name == "" {
+		return meta
+	}
+	typ := firstString(meta, "type")
+	if sa := c.saResolveByName(ctx, name, typ, country, appTitleID); sa != nil {
+		return mergeSAOntoMeta(meta, sa)
+	}
+	return meta
+}
+
+func (c *Client) saResolveByName(ctx context.Context, name, typ, country, appTitleID string) map[string]any {
+	titles := c.saSearch(ctx, name, typ, country)
+	if len(titles) == 0 {
+		return nil
+	}
+	best := titles[0]
+	// Prefer exact case-insensitive title match when possible.
+	want := strings.ToLower(strings.TrimSpace(name))
+	for _, t := range titles {
+		if strings.ToLower(strings.TrimSpace(t.Title)) == want {
+			best = t
+			break
+		}
+	}
+	showID := best.ID
+	if best.ImdbID != "" {
+		showID = best.ImdbID
+	}
+	if show := c.saGetShow(ctx, showID, country, appTitleID); show != nil {
+		return show
+	}
+	// Search hit alone (no second round-trip) — still useful if options were omitted.
+	return mapSAShowToUnifiedMap(saShow{
+		ID:       best.ID,
+		ImdbID:   best.ImdbID,
+		TmdbID:   best.TmdbID,
+		Title:    best.Title,
+		ShowType: best.Type,
+		Overview: best.Overview,
+		PosterURLs: map[string]any{
+			"original": best.PosterURL,
+		},
+	}, appTitleID)
+}
+
 // TitleWithAvailability returns a raw details map (Watchmode-shaped or SA-shaped)
 // including sources[] when possible. Keeps appTitleID as the public id.
 func (c *Client) TitleWithAvailability(ctx context.Context, appTitleID, country string) (map[string]any, error) {
@@ -99,21 +223,9 @@ func (c *Client) TitleWithAvailability(ctx context.Context, appTitleID, country 
 	}
 
 	if preferSA {
-		if saID := saShowIDFromWatchmodeDetails(details); saID != "" {
-			if sa := c.saGetShow(ctx, saID, country, appTitleID); sa != nil {
-				// Prefer Watchmode metadata when SA omits fields.
-				if name, _ := details["title"].(string); name != "" {
-					if cur, _ := sa["name"].(string); cur == "" {
-						sa["name"] = name
-					}
-				}
-				if poster := firstString(details, "poster", "posterLarge", "poster_url"); poster != "" {
-					if cur, _ := sa["poster"].(string); cur == "" {
-						sa["poster"] = poster
-					}
-				}
-				return sa, nil
-			}
+		filled := c.AttachSAAvailability(ctx, appTitleID, country, details)
+		if HasSources(filled) {
+			return filled, nil
 		}
 		details["sources"] = []any{}
 		details["availabilitySource"] = "sa"

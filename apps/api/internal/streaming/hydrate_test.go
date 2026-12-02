@@ -41,6 +41,30 @@ func TestSaShowIDFromWatchmodeDetails(t *testing.T) {
 	}
 }
 
+func TestHasSources(t *testing.T) {
+	if HasSources(map[string]any{"sources": []any{}}) {
+		t.Fatal("empty")
+	}
+	if !HasSources(map[string]any{"sources": []any{map[string]any{"providerName": "Netflix"}}}) {
+		t.Fatal("expected sources")
+	}
+}
+
+func TestMergeSAOntoMeta(t *testing.T) {
+	meta := map[string]any{"id": "1", "name": "Spider-Man", "poster": "http://p"}
+	sa := map[string]any{
+		"id": "1",
+		"sources": []any{
+			map[string]any{"providerName": "Netflix", "type": "sub"},
+		},
+		"availabilitySource": "sa",
+	}
+	out := mergeSAOntoMeta(meta, sa)
+	if !HasSources(out) || out["name"] != "Spider-Man" {
+		t.Fatalf("%+v", out)
+	}
+}
+
 func TestMapSAShowToUnifiedMap_Sources(t *testing.T) {
 	show := saShow{
 		ID:    "x",

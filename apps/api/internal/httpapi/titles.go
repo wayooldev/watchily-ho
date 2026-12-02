@@ -277,15 +277,21 @@ func (s *Server) handleTitleGet(w http.ResponseWriter, r *http.Request) {
 
 	details, err := s.streaming.TitleWithAvailability(r.Context(), id, country)
 	if err != nil || details == nil {
-		// Provider outage/quota: serve hydrated cache so Watch now / icons still work.
+		// Provider outage/quota: serve hydrated cache; try SA sources from name/imdb hints.
+		var fallback map[string]any
 		if cached := s.readAvailabilityCache(r.Context(), []string{id}, country); len(cached) > 0 {
-			if hit, ok := cached[id]; ok {
-				writeJSON(w, http.StatusOK, hit)
-				return
-			}
+			fallback = cached[id]
 		}
-		if stale := s.readAvailabilityCacheStale(r.Context(), id, country); stale != nil {
-			writeJSON(w, http.StatusOK, stale)
+		if fallback == nil {
+			fallback = s.readAvailabilityCacheStale(r.Context(), id, country)
+		}
+		if fallback != nil {
+			filled := s.streaming.AttachSAAvailability(r.Context(), id, country, fallback)
+			normalized := normalizeDetails(filled, id)
+			if streaming.HasSources(normalized) {
+				s.writeAvailabilityCache(r.Context(), country, normalized)
+			}
+			writeJSON(w, http.StatusOK, normalized)
 			return
 		}
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "details failed"})
@@ -477,13 +483,28 @@ func (s *Server) handleLibraryEnrich(w http.ResponseWriter, r *http.Request) {
 		titles := make([]map[string]any, 0, len(ids))
 		for _, id := range ids {
 			if hit, ok := cached[id]; ok {
-				titles = append(titles, hit)
+				// Metadata-only cache (common after Watchmode quota): still fill MX sources via SA.
+				if streaming.HasSources(hit) {
+					titles = append(titles, hit)
+					continue
+				}
+				filled := s.streaming.AttachSAAvailability(r.Context(), id, country, hit)
+				normalized := normalizeDetails(filled, id)
+				if streaming.HasSources(normalized) {
+					s.writeAvailabilityCache(r.Context(), country, normalized)
+				}
+				titles = append(titles, normalized)
 				continue
 			}
 			normalized, err := s.fetchAndNormalizeTitle(r.Context(), id, country)
 			if err != nil {
 				if stale := s.readAvailabilityCacheStale(r.Context(), id, country); stale != nil {
-					titles = append(titles, stale)
+					filled := s.streaming.AttachSAAvailability(r.Context(), id, country, stale)
+					normalized = normalizeDetails(filled, id)
+					if streaming.HasSources(normalized) {
+						s.writeAvailabilityCache(r.Context(), country, normalized)
+					}
+					titles = append(titles, normalized)
 				}
 				continue
 			}
