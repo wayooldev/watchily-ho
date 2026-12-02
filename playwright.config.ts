@@ -73,7 +73,8 @@ export default defineConfig({
               ...devices["Desktop Chrome"],
               storageState: authFile,
             },
-            testMatch: /auth\.authenticated\.spec\.ts/,
+            testMatch:
+              /(auth\.authenticated|library-search\.authenticated)\.spec\.ts/,
             dependencies: ["setup-auth"],
           },
         ]

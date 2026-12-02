@@ -8,14 +8,24 @@ void i18n.use(initReactI18next).init({
     en: { translation: en },
     es: { translation: es },
   },
-  lng: localStorage.getItem("watchily.locale") ?? "en",
+  lng:
+    (typeof localStorage !== "undefined"
+      ? localStorage.getItem("watchily.locale")
+      : null) ?? "en",
   fallbackLng: "en",
-  interpolation: { escapeValue: false },
+  // Match next-intl message placeholders: "Results for “{query}”"
+  interpolation: {
+    escapeValue: false,
+    prefix: "{",
+    suffix: "}",
+  },
 });
 
 export default i18n;
 
 export function setLocale(locale: "en" | "es") {
-  localStorage.setItem("watchily.locale", locale);
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem("watchily.locale", locale);
+  }
   void i18n.changeLanguage(locale);
 }

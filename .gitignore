@@ -87,3 +87,4 @@ apps/android/**/*.keystore
 **/.tmp-clerk/
 apps/web/.pk.tmp
 apps/android/New folder/
+.vercel

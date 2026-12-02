@@ -43,7 +43,14 @@ func (c *Client) Search(ctx context.Context, q, typ, country string) ([]Title, e
 	qs.Set("search_value", q)
 	qs.Set("search_type", "2")
 	if typ != "" {
-		qs.Set("types", typ)
+		switch typ {
+		case "series", "tv", "tv_series":
+			qs.Set("types", "tv_series")
+		case "movie":
+			qs.Set("types", "movie")
+		default:
+			qs.Set("types", typ)
+		}
 	}
 	u.RawQuery = qs.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)

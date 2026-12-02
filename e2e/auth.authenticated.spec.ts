@@ -61,8 +61,12 @@ test.describe("Clerk session (authenticated)", () => {
     const res = await request.get("/api/likes", { headers: bearerHeaders() });
     expect(res.status()).toBe(200);
     const body = await res.json();
-    expect(body).toHaveProperty("likes");
-    expect(Array.isArray(body.likes)).toBe(true);
+    // Prefer likedIds (Vite client contract); tolerate legacy { likes: [] }.
+    if (Array.isArray(body.likedIds)) {
+      expect(body.likedIds.length).toBeGreaterThanOrEqual(0);
+    } else {
+      expect(Array.isArray(body.likes)).toBe(true);
+    }
   });
 
   test("library UI shows signed-in user lists", async ({ page }) => {
@@ -95,14 +99,18 @@ test.describe("Clerk session (authenticated)", () => {
     expect(put.status()).toBe(200);
     await expect(put.json()).resolves.toMatchObject({ ok: true });
 
-    const listed = await request.get("/api/likes", { headers });
+    const listed = await request.get(
+      `/api/likes?ids=${encodeURIComponent(titleId)}`,
+      { headers },
+    );
     expect(listed.status()).toBe(200);
     const body = await listed.json();
-    expect(
-      (body.likes as Array<{ title_id: string }>).some(
-        (l) => l.title_id === titleId,
-      ),
-    ).toBe(true);
+    const likedIds: string[] = Array.isArray(body.likedIds)
+      ? body.likedIds.map(String)
+      : Array.isArray(body.likes)
+        ? body.likes.map((l: { title_id?: string }) => String(l.title_id))
+        : [];
+    expect(likedIds).toContain(titleId);
 
     const del = await request.delete(
       `/api/likes?title_id=${encodeURIComponent(titleId)}`,

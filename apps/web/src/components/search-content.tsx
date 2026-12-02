@@ -96,7 +96,7 @@ export function SearchContent({
       }
       const response = await fetch(`/api/titles/search?${params.toString()}`);
       if (response.status === 401) {
-        window.location.href = "/login";
+        window.location.href = "/sign-in";
         throw new Error("Unauthorized");
       }
       if (!response.ok) throw new Error("Search failed");
@@ -107,10 +107,13 @@ export function SearchContent({
 
   const visibleResults = useMemo(() => {
     if (activeIds.length === 0) return [];
-    return filterTitlesByUserProviders(
-      searchQuery.data?.titles ?? [],
-      activeIds,
-    );
+    const titles = searchQuery.data?.titles ?? [];
+    // Autocomplete hits usually have no sources yet — keep them visible.
+    // Only apply provider filtering when sources are present.
+    return titles.filter((title) => {
+      if (!title.sources?.length) return true;
+      return filterTitlesByUserProviders([title], activeIds).length > 0;
+    });
   }, [activeIds, searchQuery.data?.titles]);
   const interaction = useBatchedInteractionState({
     titleIds: visibleResults.map((title) => title.id),
