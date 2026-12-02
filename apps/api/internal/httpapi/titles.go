@@ -183,14 +183,18 @@ func normalizeDetails(raw map[string]any, fallbackID string) map[string]any {
 
 	sources := mapWatchmodeSources(raw["sources"])
 	if sources == nil {
-		// Already-normalized UnifiedTitle payloads from cache.
+		// Already-normalized UnifiedTitle payloads from cache / SA.
 		if existing, ok := raw["sources"].([]map[string]any); ok && len(existing) > 0 {
 			sources = existing
 		}
 	}
 	if sources != nil {
 		out["sources"] = sources
-		out["availabilitySource"] = "watchmode"
+		if as := firstNonEmptyString(raw["availabilitySource"]); as != "" {
+			out["availabilitySource"] = as
+		} else {
+			out["availabilitySource"] = "watchmode"
+		}
 	}
 
 	return out
@@ -271,9 +275,9 @@ func (s *Server) handleTitleGet(w http.ResponseWriter, r *http.Request) {
 		country = "MX"
 	}
 
-	details, err := s.streaming.Details(r.Context(), id)
-	if err != nil {
-		// Watchmode outage/quota: serve hydrated cache so Watch now / icons still work.
+	details, err := s.streaming.TitleWithAvailability(r.Context(), id, country)
+	if err != nil || details == nil {
+		// Provider outage/quota: serve hydrated cache so Watch now / icons still work.
 		if cached := s.readAvailabilityCache(r.Context(), []string{id}, country); len(cached) > 0 {
 			if hit, ok := cached[id]; ok {
 				writeJSON(w, http.StatusOK, hit)
@@ -286,13 +290,6 @@ func (s *Server) handleTitleGet(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "details failed"})
 		return
-	}
-	if sources, err := s.streaming.Sources(r.Context(), id, country); err == nil && len(sources) > 0 {
-		anySources := make([]any, 0, len(sources))
-		for _, src := range sources {
-			anySources = append(anySources, src)
-		}
-		details["sources"] = anySources
 	}
 	normalized := normalizeDetails(details, id)
 	s.writeAvailabilityCache(r.Context(), country, normalized)
@@ -310,10 +307,22 @@ func (s *Server) handleTitleSources(w http.ResponseWriter, r *http.Request) {
 	if country == "" {
 		_ = s.pool.QueryRow(r.Context(), `SELECT COALESCE(country_code, 'MX') FROM profiles WHERE id=$1`, userID).Scan(&country)
 	}
-	sources, err := s.streaming.Sources(r.Context(), id, country)
-	if err != nil {
+	details, err := s.streaming.TitleWithAvailability(r.Context(), id, country)
+	if err != nil || details == nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "sources failed"})
 		return
+	}
+	normalized := normalizeDetails(details, id)
+	sources, _ := normalized["sources"].([]map[string]any)
+	if sources == nil {
+		if raw, ok := normalized["sources"].([]any); ok {
+			sources = make([]map[string]any, 0, len(raw))
+			for _, item := range raw {
+				if m, ok := item.(map[string]any); ok {
+					sources = append(sources, m)
+				}
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"sources": sources, "country": country})
 }
@@ -418,16 +427,9 @@ func (s *Server) writeAvailabilityCache(ctx context.Context, country string, tit
 }
 
 func (s *Server) fetchAndNormalizeTitle(ctx context.Context, id, country string) (map[string]any, error) {
-	details, err := s.streaming.Details(ctx, id)
+	details, err := s.streaming.TitleWithAvailability(ctx, id, country)
 	if err != nil {
 		return nil, err
-	}
-	if sources, err := s.streaming.Sources(ctx, id, country); err == nil && len(sources) > 0 {
-		anySources := make([]any, 0, len(sources))
-		for _, src := range sources {
-			anySources = append(anySources, src)
-		}
-		details["sources"] = anySources
 	}
 	normalized := normalizeDetails(details, id)
 	if !isHydratedTitle(normalized) {

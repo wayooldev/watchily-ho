@@ -81,23 +81,12 @@ func (q *Queue) processEnrich(ctx context.Context, p EnrichPayload) error {
 	if country == "" {
 		country = "MX"
 	}
-	details, err := q.streaming.Details(ctx, p.TitleID)
-	if err != nil {
-		return err
-	}
-	sources, err := q.streaming.Sources(ctx, p.TitleID, country)
+	details, err := q.streaming.TitleWithAvailability(ctx, p.TitleID, country)
 	if err != nil {
 		return err
 	}
 	if details == nil {
 		details = map[string]any{}
-	}
-	if len(sources) > 0 {
-		anySources := make([]any, 0, len(sources))
-		for _, src := range sources {
-			anySources = append(anySources, src)
-		}
-		details["sources"] = anySources
 	}
 	details["id"] = p.TitleID
 	payload, err := json.Marshal(details)
@@ -113,6 +102,13 @@ func (q *Queue) processEnrich(ctx context.Context, p EnrichPayload) error {
 	if err != nil {
 		return fmt.Errorf("cache upsert: %w", err)
 	}
-	log.Printf("enriched title %s (%d sources)", p.TitleID, len(sources))
+	sourceCount := 0
+	switch v := details["sources"].(type) {
+	case []any:
+		sourceCount = len(v)
+	case []map[string]any:
+		sourceCount = len(v)
+	}
+	log.Printf("enriched title %s (%d sources)", p.TitleID, sourceCount)
 	return nil
 }

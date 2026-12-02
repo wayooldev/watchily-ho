@@ -130,12 +130,12 @@ handler falls back to Watchmode `/search/`, then Streaming Availability
 (`MOVIEOFTHENIGHT_API_KEY` or RapidAPI `STREAMING_AVAILABILITY_API_KEY` /
 `RAPIDAPI_KEY`) when autocomplete fails or Watchmode quota returns HTTP 429.
 
-For regions where Watchmode is not plan-enabled, the unified streaming layer uses
-`MOVIEOFTHENIGHT_API_KEY` first and then the RapidAPI fallback
-(`STREAMING_AVAILABILITY_API_KEY` or `RAPIDAPI_KEY`) when
-`AVAILABILITY_SA_FOR_UNSUPPORTED_REGIONS` is enabled. These credentials are
-server-only. The provider layer returns the same unified title/source shape to
-the UI and never exposes API keys.
+For regions where Watchmode is not plan-enabled (e.g. MX), title details/enrich
+also load availability from Streaming Availability (`MOVIEOFTHENIGHT_API_KEY`
+first, then RapidAPI `STREAMING_AVAILABILITY_API_KEY` / `RAPIDAPI_KEY`), matching
+the pre-cutover Next layer. Set `AVAILABILITY_SA_FOR_UNSUPPORTED_REGIONS=0` to
+disable that routing. These credentials are server-only. The provider layer
+returns the same unified title/source shape to the UI and never exposes API keys.
 
 ## URL state and TanStack Query
 
