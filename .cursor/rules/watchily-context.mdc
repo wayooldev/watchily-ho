@@ -1,46 +1,54 @@
 ﻿---
-description: Contexto del proyecto Watchily: IDs, claves Supabase, MCPs y env
+description: Contexto del proyecto Watchily: stack Go+Vite, Clerk, VPS, Vercel
 globs: 
 alwaysApply: true
 ---
 
 # Watchily - Contexto del proyecto
 
-## Supabase (claves actuales: Publishable + Secret, no legacy)
-- **Project ID**: `jehowbdfqhteznmbyecu`
-- **URL**: `https://jehowbdfqhteznmbyecu.supabase.co`
-- **Publishable key**: en `.env.local` como `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (cliente: web y Expo). Se obtiene en Dashboard → **API Keys** (pestaña principal, no Legacy).
-- **Secret key**: en `.env.local` como `SUPABASE_SECRET_KEY`. Crear en Dashboard → API Keys → "Create new API key" → tipo Secret. Solo para `createAdminClient()` en servidor (bypass RLS); no usar en rutas API normales.
-- **URL API Keys**: https://supabase.com/dashboard/project/jehowbdfqhteznmbyecu/settings/api-keys
-- **Schema documentado**: `docs/schema.md`. Tipos TS: `src/types/database.ts`. Migraciones: `supabase/migrations/`.
-- **Regla de migraciones**: `.cursor/rules/supabase-migrations.mdc` — flujo obligatorio para evitar desincronización local/remoto.
+## Stack actual (cutover)
+- **Frontend**: Vite + Bun + `@clerk/react` en `apps/web` → Vercel (`https://watchily.wayool.com`). Root Directory del proyecto: `apps/web`.
+- **API**: Go en Hetzner → `https://api.watchily.wayool.com` (nginx TLS). Compose: `deploy/watchily/`.
+- **DB**: Postgres en VPS (`shared-postgres`, DB `watchily`). Neon queda como backup/rollback.
+- **Jobs**: Go worker + Redis `watchily-redis` (no Inngest/Upstash en el path de producción).
+- **Auth**: Clerk. Frontend solo publishable (`VITE_CLERK_*`). Secret + webhook + JWKS en VPS.
+- Detalle: `docs/auth-and-clients.md`. Change: `openspec/changes/migrate-next-to-go-vite`.
+
+## DNS / Cloudflare
+- `watchily.wayool.com` → Vercel
+- `api.watchily.wayool.com` → A `89.167.63.182` (**DNS only / unproxied**) → nginx → Go `:8090`
+
+## Vercel
+- **URL producción**: https://watchily.wayool.com
+- Env frontend: `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_SIGN_IN_URL`, `VITE_CLERK_SIGN_UP_URL`, `VITE_SITE_URL` (sin `DATABASE_URL` / secrets).
+- Rewrite `/api/:path*` → `https://api.watchily.wayool.com/api/:path*`
+- Los deploys del proyecto usan `apps/web` (`bun run build` → `dist`).
+- **Regla de deployment**: `.cursor/rules/deployment-verification.mdc` — build OK; tras push/`vercel deploy` confirmar ● Ready.
 
 ## GitHub
 - **Repo**: `mauricioabh/watchily-ho` — https://github.com/mauricioabh/watchily-ho
 
-## Vercel
-- **URL producción**: https://watchily.wayool.com
-- Variables de entorno: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (si se usa admin client), y opcionalmente WATCHMODE_API_KEY, STREAMING_AVAILABILITY_API_KEY.
-- Los pushes a `main` despliegan automáticamente.
-- **Regla de deployment**: `.cursor/rules/deployment-verification.mdc` — `npm run build` antes de push; **SIEMPRE** `vercel ls` después de push y confirmar ● Ready.
-
-## Expo (apps/mobile)
-- `.env`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_API_URL` (URL de Vercel).
+## Clientes (nativo only — sin Expo)
+- **No Expo.** Cliente phone: `apps/android` (`com.watchily.android`).
+- Orden: **Android mobile** → **Android TV** → **JS TV** (webOS).
+- Regla: `.cursor/rules/native-clients-only.mdc`. Estrategia auth: `docs/auth-and-clients.md`.
 
 ## LG TV (lg-tv-hosted)
-- `index.html` apunta a `https://watchily.wayool.com/tv`.
+- `index.html` apunta a `https://watchily.wayool.com/tv` (entrada Vite `tv.html`).
 
-## API routes y seguridad
-- Las API routes usan `createClient()` (sesión del usuario vía cookies); RLS se aplica. No exponer nunca la Secret key al cliente.
-- `createAdminClient()` solo cuando haga falta bypass RLS en lógica de servidor confiable (p. ej. cron, jobs internos).
+## API y seguridad
+- Clientes llaman Go con `Authorization: Bearer` (Clerk JWT). CORS allowlist en Go (`CORS_ORIGINS`).
+- Webhook Clerk: `POST /api/webhooks/clerk` con `CLERK_WEBHOOK_SECRET` (Svix) solo en VPS.
+- Nunca exponer Secret key / `DATABASE_URL` / provider keys al frontend Vercel.
+
+## Legado (no usar como camino oficial)
+- Next.js app tree / Inngest / Upstash / Drizzle-on-Neon runtime: **eliminados del repo** tras cutover Go+Vite.
+- Schema histórico: `docs/schema.md`, `supabase/migrations/` (referencia). Migraciones Go: `apps/api` + `deploy/watchily/migrations`.
 
 ## Documentación: mantener actualizada
-Cada vez que cambies algo que tenga documentación asociada, actualiza los archivos correspondientes:
+- **Schema**: tablas/columnas → `docs/schema.md` (+ migraciones Go).
+- **Env**: `.env.local.example`, `apps/web/.env.local.example`, `apps/api/.env.example`, `deploy/watchily/.env.example`, esta regla.
+- **APIs / auth / clientes**: README y `docs/auth-and-clients.md`.
+- **Streaming**: `WATCHMODE_API_KEY`, `MOVIEOFTHENIGHT_API_KEY` o `STREAMING_AVAILABILITY_API_KEY` en VPS.
 
-- **Schema de base de datos**: Si creas o modificas tablas, columnas, RLS o migraciones en `supabase/migrations/`, actualiza **`docs/schema.md`** (tablas, columnas, políticas, índices) y, si aplica, regenera **`src/types/database.ts`** (p. ej. con Supabase MCP `generate_typescript_types` o `npx supabase gen types typescript --project-id jehowbdfqhteznmbyecu`).
-- **Variables de entorno**: Si añades o renombras variables usadas en el código, actualiza **`.env.local.example`**, y si afectan a Expo también **`apps/mobile/.env.example`** y esta regla (sección Supabase/Expo/Vercel).
-- **APIs o integraciones**: Si cambias rutas API, contratos o integraciones externas, actualiza el **README** (Setup, Estructura, Deploy) o la documentación específica que exista (p. ej. en `docs/`).
-- **Streaming availability**: Watchmode (search/metadata; regiones plan-enabled) + Streaming Availability / movieofthenight para países fuera del plan (p. ej. MX). Env: `WATCHMODE_API_KEY`, `MOVIEOFTHENIGHT_API_KEY` (preferido) o `STREAMING_AVAILABILITY_API_KEY` (RapidAPI), `AVAILABILITY_SA_FOR_UNSUPPORTED_REGIONS` (rollback).
-- **Configuración del proyecto**: Si cambias URLs, IDs de proyecto (Supabase, Vercel) o pasos de deploy, actualiza esta regla y el README donde corresponda.
-
-Regla: **cambio en schema → actualizar docs/schema.md (y tipos DB); cambio en env o en configuración relevante → actualizar examples y/o README y/o esta regla.**
+Regla: **cambio en schema → docs/schema.md; cambio en env/config → examples + esta regla + docs relevantes.**

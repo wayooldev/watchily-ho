@@ -19,4 +19,4 @@
 ## 4. Ship
 
 - [x] 4.1 Typecheck / lint touched files
-- [ ] 4.2 Commit, push, verify Vercel production deploy
+- [x] 4.2 Commit, push, verify Vercel production deploy

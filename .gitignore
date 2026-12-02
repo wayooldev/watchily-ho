@@ -17,15 +17,30 @@ node_modules
 /test-results/
 /playwright-report/
 
-# next.js
+# next.js (legacy; keep ignore if leftover)
 /.next/
 /out/
 
 # production
 /build
+**/dist/
+apps/web/dist/
 
 # expo
 .expo/
+
+# logs / local analysis
+.analyze-log.txt
+**/build-out*.txt
+**/.tmp_*
+
+# Android / Gradle
+apps/android/.gradle/
+apps/android/**/build/
+apps/android-tv/.gradle/
+apps/android-tv/**/build/
+**/.kotlin/
+**/local.properties
 
 # misc
 .DS_Store
@@ -54,3 +69,15 @@ yarn-error.log*
 next-env.d.ts
 
 .vercel
+
+# Android native
+apps/android/local.properties
+apps/android/**/keystore.properties
+apps/android/**/*.jks
+apps/android/**/*.keystore
+
+
+# Local extract / temp
+**/.tmp-clerk/
+apps/web/.pk.tmp
+apps/android/New folder/

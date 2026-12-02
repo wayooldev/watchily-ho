@@ -1,4 +1,4 @@
-﻿# Watchily - LG webOS TV (Hosted Web App)
+# Bingely - LG webOS TV (Hosted Web App)
 
 Thin shell that opens the production TV UI:
 

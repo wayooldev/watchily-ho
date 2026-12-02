@@ -13,4 +13,4 @@
 ## 3. Verify
 
 - [x] 3.1 Sanity-check known brands (HBO via Amazon/Hulu, Disney+/Prime patterns) collapse to one entry
-- [ ] 3.2 Run `npm run build` and complete TV update flow (push, vercel Ready, tv:package, tv:install)
+- [x] 3.2 Run `npm run build` and complete TV update flow (push, vercel Ready, tv:package, tv:install)

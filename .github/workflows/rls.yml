@@ -1,43 +1,14 @@
 name: RLS Tests
 
+# Legacy Supabase RLS suite — retired with the Go/VPS cutover.
+# Keep the file for history; run manually only if revisiting Neon/Supabase rollback.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 jobs:
   rls:
-    name: Supabase RLS isolation
+    name: Supabase RLS isolation (legacy)
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-
-      - name: Start Supabase and apply migrations
-        run: |
-          supabase start
-          supabase db reset
-
-      - name: Export Supabase credentials
-        run: |
-          set -a
-          eval "$(supabase status -o env)"
-          set +a
-          echo "SUPABASE_URL=${API_URL}" >> "$GITHUB_ENV"
-          echo "SUPABASE_DB_URL=${DB_URL}" >> "$GITHUB_ENV"
-          node scripts/rls-export-keys.mjs >> "$GITHUB_ENV"
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: npm
-
-      - run: npm ci
-
-      - name: Run RLS tests
-        run: npm run test:rls
+      - run: echo "RLS suite disabled after migrate-next-to-go-vite. Use apps/api Go tests instead."

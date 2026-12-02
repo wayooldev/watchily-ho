@@ -1,0 +1,27 @@
+---
+description: Clientes nativos only — no Expo; orden Android mobile → Android TV → JS TV
+alwaysApply: true
+---
+
+# Clientes: solo nativo (sin Expo)
+
+## Política
+- **No usar Expo.** El cliente phone oficial es `apps/android` (`com.watchily.android`); `apps/mobile` (Expo) fue eliminado.
+- Clientes: **nativos** (Kotlin Android phone/TV, y TV JS/webOS cuando corresponda).
+- Auth y datos viven en la **API web** (Next.js + Clerk + Neon). Los clientes no hablan directo a la DB.
+
+## Orden de specs / builds (acordado)
+1. Web: `migrate-supabase-to-clerk-neon`
+2. **Android mobile** (`apps/android` + `:core:*`)
+3. **Android TV** (`apps/android-tv`, reusa core; change `android-tv-native`)
+4. **JS TV** (webOS / hosted JS)
+
+## Auth por superficie
+- **Web**: Clerk **prebuilt** (`<SignIn />` / Account Portal).
+- **TVs** (Android TV y JS TV): Clerk **custom flows** + pairing con Sign-in Tokens. Android TV nativa = producto real / paridad web: `.cursor/rules/android-tv-native.mdc`.
+- **Android mobile**: SDK Clerk Android nativo (custom o componentes nativos Clerk; no Expo).
+
+## Qué no hacer
+- No proponer `@clerk/clerk-expo`, EAS, ni “migración a Expo”.
+- No documentar `EXPO_PUBLIC_*` como camino oficial.
+- Detalle de estrategia: `docs/auth-and-clients.md`.

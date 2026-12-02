@@ -1,0 +1,40 @@
+---
+description: Android TV / Google TV / Fire TV — producto real, paridad web, reusa core de phone
+alwaysApply: true
+---
+
+# Android TV nativa (producto real)
+
+## Stance
+- Es un **producto real**, no un “MVP recortado”. Paridad con **web TV** (`/tv`), no con una app de teléfono recortada.
+- Flujo: splash/entrada → pairing si no hay sesión → **library** → menú (Home/Popular, Library, Search, Settings) → title detail → Watch now.
+- `/tv` web: con sesión → library; sin sesión → login.
+- Mismo target: Android TV / Google TV / Fire TV; flavors `play` / `amazon` cuando haga falta para store (sideload primero).
+
+## Monorepo y orden
+```
+1. migrate-supabase-to-clerk-neon (web/API)
+2. apps/android          # phone — applicationId com.watchily.android
+3. apps/android-tv       # TV — applicationId com.watchily.tv
+4. JS TV / webOS
+```
+- Reutilizar módulos compartidos del phone (no duplicar): `:core:network`, `:core:auth` (abstracción de token), `:core:model`, helpers de Watch now.
+- **No** reusar `com.watchily.mobile` (Expo). **No** ampliar `apps/mobile`.
+- OpenSpec: `openspec/changes/android-tv-native`. Apply de implementación gated a migración + core phone.
+
+## Auth
+- **Clerk** + API Watchily (`Authorization: Bearer` JWT). Sin DB directa. Sin Supabase Auth en el cliente.
+- TV: solo **mostrar código + poll + exchange**. Claim en **phone y/o web**. Sign-in Token (`ticket`) → sesión TV.
+- No email/password en el remoto como camino de producto. No widgets Clerk móviles como UX primaria en TV.
+- Mismo usuario Clerk y mismos contratos `/api` que phone/web. Detalle: `docs/auth-and-clients.md`.
+
+## Watch now
+- Abrir la **app nativa del proveedor** cuando esté instalada; enrich `androidUrl` en API si hace falta; fallback browser solo si no hay app/deep link.
+- Misma availability regional que la API (incl. MX / SA).
+
+## Qué no hacer
+- Copiar UI phone (bottom nav / Material 3 denso) a TV.
+- Reimplementar claim en TV.
+- Inventar un segundo protocolo de pairing.
+- Browse anónimo salvo que web TV lo tenga.
+- Expo / React Native / cliente → Neon o Supabase directo.

@@ -7,15 +7,47 @@ on:
     branches: [main]
 
 jobs:
+  unit-web:
+    name: Unit — apps/web (bun)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - run: bun test
+
+  unit-api:
+    name: Unit — apps/api (go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+      - run: go test ./...
+
   smoke:
-    name: Playwright landing smoke
+    name: Playwright smoke + Clerk login (Vite + Go)
     runs-on: ubuntu-latest
     env:
-      NEXT_PUBLIC_APP_URL: http://localhost:3000
-      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_placeholder
-      SUPABASE_SECRET_KEY: sb_secret_placeholder
-      WATCHMODE_API_KEY: watchmode_ci_placeholder
+      VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      E2E_CLERK_USER_EMAIL: ${{ secrets.E2E_CLERK_USER_EMAIL }}
+      E2E_CLERK_USER_PASSWORD: ${{ secrets.E2E_CLERK_USER_PASSWORD }}
+      VITE_CLERK_SIGN_IN_URL: /sign-in
+      VITE_CLERK_SIGN_UP_URL: /sign-up
+      VITE_API_PROXY_TARGET: https://api.watchily.wayool.com
+      VITE_SITE_URL: http://127.0.0.1:5173
+      PW_PORT: "5173"
 
     steps:
       - uses: actions/checkout@v4
@@ -25,23 +57,29 @@ jobs:
           node-version: "20"
           cache: npm
 
-      - run: npm ci
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
 
-      - name: Build Next.js
-        run: npm run build
+      - name: Install root (Playwright + Clerk testing)
+        run: npm ci
 
-      - name: Start production server
-        run: npm run start &
+      - name: Install web app
+        working-directory: apps/web
+        run: bun install --frozen-lockfile
 
-      - name: Wait for Next.js
+      - name: Require Clerk secrets for auth e2e
         run: |
-          for i in $(seq 1 30); do
-            curl -sf http://localhost:3000 > /dev/null && echo "Ready after ${i}s" && exit 0
-            sleep 1
-          done
-          echo "::error::Next.js did not become ready in 30s" && exit 1
+          if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ] || [ -z "$CLERK_SECRET_KEY" ]; then
+            echo "::error::Missing Clerk secrets. Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, E2E_CLERK_USER_EMAIL as repository secrets."
+            exit 1
+          fi
+          if [ -z "$E2E_CLERK_USER_EMAIL" ]; then
+            echo "::error::Missing E2E_CLERK_USER_EMAIL secret"
+            exit 1
+          fi
 
       - run: npx playwright install --with-deps chromium
 
-      - name: Run smoke tests
+      - name: Run Playwright (smoke + Clerk auth against Vite → Go API)
         run: npm run test:e2e

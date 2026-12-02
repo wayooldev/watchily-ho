@@ -1,10 +1,10 @@
 {
   "id": "com.watchily.web",
   "version": "1.0.1",
-  "vendor": "Watchily",
+  "vendor": "Bingely",
   "type": "web",
   "main": "index.html",
-  "title": "Watchily",
+  "title": "Bingely",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
   "resolution": "1920x1080",

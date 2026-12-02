@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS migration_user_map;
+DROP TABLE IF EXISTS title_availability_cache;
+DROP TABLE IF EXISTS push_subscriptions;
+DROP TABLE IF EXISTS pairing_codes;
+DROP TABLE IF EXISTS user_title_statuses;
+DROP TABLE IF EXISTS likes;
+DROP TABLE IF EXISTS list_items;
+DROP TABLE IF EXISTS lists;
+DROP TABLE IF EXISTS user_providers;
+DROP TABLE IF EXISTS profiles;

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bingely</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_popular">Popular</string>
+    <string name="nav_search">Buscar</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="pair_title">Vincular esta TV</string>
+    <string name="pair_hint">Abre watchily.wayool.com/tv/pair en el móvil e introduce este código</string>
+    <string name="pair_waiting">Esperando vinculación…</string>
+    <string name="pair_retry">Nuevo código</string>
+    <string name="watch_now">Ver ahora</string>
+    <string name="sign_out">Cerrar sesión</string>
+</resources>

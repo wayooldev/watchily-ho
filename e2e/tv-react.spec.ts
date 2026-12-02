@@ -1,72 +1,36 @@
 import { test, expect } from "@playwright/test";
 
-const SSR_PAGE_TIMEOUT = 60_000;
+const PAGE_TIMEOUT = 60_000;
 
-test("TV React shell loads with device=tv without measureLayout errors", async ({
-  page,
-}) => {
+test("TV entry /tv shows pairing shell without Next 404", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (err) => {
     pageErrors.push(err.message);
   });
 
-  await page.goto("/login?device=tv", {
-    waitUntil: "domcontentloaded",
-    timeout: SSR_PAGE_TIMEOUT,
-  });
-
-  await expect(page.locator("[data-tv-spatial-root]")).toBeVisible({
-    timeout: SSR_PAGE_TIMEOUT,
-  });
-  await expect(page.getByRole("navigation", { name: "TV" })).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: /my library|mi biblioteca/i }),
-  ).toBeVisible();
-
-  // Arrow-key neighbor picking is covered by tests/tv-spatial-nav.test.ts
-  expect(pageErrors.filter((m) => /measureLayout/i.test(m))).toEqual([]);
-  expect(
-    pageErrors.filter((m) => /Cannot read properties of undefined/i.test(m)),
-  ).toEqual([]);
-});
-
-test("TV library never shows Next.js 404 UI", async ({ page }) => {
-  await page.goto("/library?device=tv", {
-    waitUntil: "domcontentloaded",
-    timeout: SSR_PAGE_TIMEOUT,
-  });
-  await expect(page.getByText("This page could not be found.")).toHaveCount(0);
-  // Unauthenticated → login with TV shell; authenticated → library content.
-  await expect(page).toHaveURL(/\/(login|library)/, {
-    timeout: SSR_PAGE_TIMEOUT,
-  });
-  await expect(page.locator("[data-tv-spatial-root]")).toBeVisible({
-    timeout: SSR_PAGE_TIMEOUT,
-  });
-});
-
-test("TV entry /tv lands on login or library", async ({ page }) => {
   await page.goto("/tv", {
     waitUntil: "domcontentloaded",
-    timeout: SSR_PAGE_TIMEOUT,
+    timeout: PAGE_TIMEOUT,
   });
-  await expect(page).toHaveURL(/\/(login|library)/, {
-    timeout: SSR_PAGE_TIMEOUT,
+
+  await expect(page.getByRole("heading", { name: /watchily tv/i })).toBeVisible({
+    timeout: PAGE_TIMEOUT,
   });
+  await expect(page.getByText("This page could not be found.")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/standalone/);
+  expect(pageErrors.filter((m) => /measureLayout/i.test(m))).toEqual([]);
 });
 
-test("webOS UA entry lands on login or library (not standalone)", async ({
-  page,
-}) => {
+test("webOS UA still lands on TV pairing entry", async ({ page }) => {
   await page.context().setExtraHTTPHeaders({
     "user-agent": "Mozilla/5.0 (Web0S; SmartTV)",
   });
   await page.goto("/tv", {
     waitUntil: "domcontentloaded",
-    timeout: SSR_PAGE_TIMEOUT,
+    timeout: PAGE_TIMEOUT,
   });
-  await expect(page).toHaveURL(/\/(login|library)/, {
-    timeout: SSR_PAGE_TIMEOUT,
+  await expect(page.getByRole("heading", { name: /watchily tv/i })).toBeVisible({
+    timeout: PAGE_TIMEOUT,
   });
   await expect(page).not.toHaveURL(/standalone/);
 });

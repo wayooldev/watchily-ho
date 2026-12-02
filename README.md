@@ -1,6 +1,6 @@
-﻿## ¿Qué es Watchily?
+## ¿Qué es Bingely?
 
-Watchily es una aplicación web tipo JustWatch que te ayuda a descubrir en qué plataformas de streaming están disponibles películas y series en tu región.
+Bingely es una aplicación web tipo JustWatch que te ayuda a descubrir en qué plataformas de streaming están disponibles películas y series en tu región.
 
 **En vivo:** https://watchily.wayool.com/
 
@@ -12,128 +12,80 @@ Para personas que quieren saber rápidamente dónde ver un título (Netflix, Dis
 
 ### ¿Cómo sé dónde ver una película o serie?
 
-Busca el título en Watchily o abre su ficha de detalle. Watchily muestra en qué plataformas está disponible para ver con suscripción, alquiler o compra en tu región.
+Busca el título en Bingely o abre su ficha de detalle. Bingely muestra en qué plataformas está disponible para ver con suscripción, alquiler o compra en tu región.
 
-### ¿Necesito pagar para usar Watchily?
+### ¿Necesito pagar para usar Bingely?
 
-No. Watchily es gratuito. Solo necesitas crear una cuenta si quieres guardar listas y filtrar por tus plataformas suscritas.
+No. Bingely es gratuito. Solo necesitas crear una cuenta si quieres guardar listas y filtrar por tus plataformas suscritas.
 
-### ¿De dónde obtiene Watchily la información de streaming?
+### ¿De dónde obtiene Bingely la información de streaming?
 
-Watchily combina datos de Watchmode y Streaming Availability para mostrar disponibilidad actualizada por país y plataforma.
+Bingely combina datos de Watchmode y Streaming Availability para mostrar disponibilidad actualizada por país y plataforma.
 
 # Watchily
 
 App tipo JustWatch: descubre dónde ver películas y series en streaming.
 
-- **Web**: Next.js 14+ (App Router), TypeScript, Tailwind, Shadcn UI
-- **Backend**: Supabase (Auth + Postgres)
-- **APIs**: Watchmode (primaria) + Streaming Availability (fallback)
+- **Web**: Vite + Bun + React + Tailwind (`apps/web`) en Vercel
+- **API**: Go en Hetzner (`apps/api`) en `https://api.watchily.wayool.com`
+- **Auth**: Clerk (Bearer JWT + webhook)
+- **DB / jobs**: Postgres + Redis en VPS (`deploy/watchily/`)
+- **Streaming data**: Watchmode + Streaming Availability / movieofthenight
+
+Auth/clientes: [`docs/auth-and-clients.md`](docs/auth-and-clients.md). Cutover: `openspec/changes/migrate-next-to-go-vite`.
 
 ## Setup
 
-1. Clona y instala dependencias:
+### Frontend (`apps/web`)
 
 ```bash
-npm install
+cd apps/web
+cp .env.local.example .env.local   # VITE_CLERK_PUBLISHABLE_KEY, etc.
+bun install
+bun run dev                        # http://localhost:5173
 ```
 
-2. Copia las variables de entorno:
+### API (`apps/api` / VPS)
 
 ```bash
-cp .env.local.example .env.local
+cd apps/api
+cp .env.example .env               # DATABASE_URL, CLERK_*, REDIS_URL, provider keys
+go test ./...
+# Producción: deploy/watchily compose + nginx TLS en api.watchily.wayool.com
 ```
 
-3. Configura las variables en `.env.local`. La configuración mínima requerida es:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Dashboard → API Keys → publishable)
-   - `WATCHMODE_API_KEY` (https://api.watchmode.com/requestApiKey)
+Nunca pongas `DATABASE_URL`, `CLERK_SECRET_KEY` ni webhook secrets en Vercel frontend. Solo `VITE_*` publishable.
 
-   Todas las variables soportadas, su scope público/servidor, requiredness y
-   comportamiento cuando faltan están documentados en
-   [`docs/application-foundation.md`](docs/application-foundation.md). Nunca
-   pongas valores secretos en Git ni en variables `NEXT_PUBLIC_`.
+## Deploy
 
-4. Crea un proyecto en Supabase y aplica las migraciones:
-
-```bash
-# En Supabase Dashboard: SQL Editor, o con Supabase CLI:
-supabase db push
-# O ejecuta manualmente los archivos en supabase/migrations/
-```
-
-5. En Supabase Dashboard > Authentication > Providers: activa Google y Email. En **URL Configuration** > Redirect URLs añade:
-   - Web: `http://localhost:3000/auth/callback` y `https://tu-app.vercel.app/auth/callback`
-   - Mobile (proxy): `https://tu-app.vercel.app/auth/mobile-callback` o `https://tu-app.vercel.app/auth/mobile-callback*`
-
-6. Arranca el servidor:
-
-```bash
-npm run dev
-```
-
-Abre [http://localhost:3000](http://localhost:3000). English is the default
-locale and keeps the existing unprefixed URLs. Spanish uses the `/es`
-namespace, for example `/es`, `/es/search`, and `/es/library`.
-
-Las rutas API usan la sesión del usuario (cookies) con la clave Publishable; la clave Secret solo se usa en servidor con `createAdminClient()` cuando hace falta bypass RLS (p. ej. jobs internos). No exponer la Secret key al cliente.
-
-## Deploy en Vercel
-
-1. En [Vercel](https://vercel.com/new) importa el repo `mauricioabh/watchily-ho`. Configura las variables requeridas y las integraciones opcionales descritas en [`docs/application-foundation.md`](docs/application-foundation.md). Las variables `NEXT_PUBLIC_*` son públicas; las API keys, claves VAPID privadas y `SUPABASE_SECRET_KEY` son solo de servidor.
-2. Añade en **Supabase** > Authentication > URL Configuration la URL de producción (ej. `https://tu-app.vercel.app/auth/callback`).
-3. Tras el primer deploy, reemplaza en `lg-tv-hosted/index.html` la URL `YOUR_APP.vercel.app` por tu URL de Vercel, y en `apps/mobile/.env` define `EXPO_PUBLIC_API_URL` con esa misma URL.
+1. **Vercel** proyecto `watchily-ho`, Root Directory `apps/web`, build `bun run build`, output `dist`.
+2. Rewrite `/api/*` → `https://api.watchily.wayool.com/api/*`.
+3. **VPS** `/opt/watchily`: compose (`watchily-api` + `watchily-redis` en red `postgres_default`) + certbot/nginx.
+4. Clerk: allowed origins + redirect URLs + webhook `https://api.watchily.wayool.com/api/webhooks/clerk`.
+5. LG TV package apunta a `https://watchily.wayool.com/tv`.
 
 ## Estructura
 
-- `src/app` – Rutas y páginas (App Router)
-- `src/components` – Componentes reutilizables
-- `src/lib` – Supabase, streaming API unificada
-- `src/types` – Tipos TypeScript
-- `supabase/migrations` – SQL (profiles, user_providers, lists, list_items, likes, RLS)
-- `docs/schema.md` – Documentación del schema de la base de datos
-- `docs/application-foundation.md` – Variables, providers, analytics, cache y localization
-
-## Foundation boundaries
-
-- **Providers:** `AppProviders` is the single client boundary for the theme,
-  TanStack Query, nuqs URL state, PostHog, and Sonner. Server-only credentials
-  remain in server modules.
-- **Analytics:** PostHog is opt-in and browser-only. Each allowlisted event
-  includes `app_tag: "app:wat"` and a `web`/`tv` surface; raw query text,
-  emails, passwords, list names, provider URLs, and API payloads are excluded.
-  The supported event contract is documented in
-  [`docs/application-foundation.md`](docs/application-foundation.md).
-- **URL state/cache:** Search (`q`, `type`, `providers`) and library
-  (`query`, `type`, `status`, `sort`) filters are typed URL state. TanStack
-  Query keys include response inputs and user scope, reuse server-rendered
-  initial data, and invalidate affected data after mutations.
-- **Interaction batching:** `GET /api/watch-status?ids=a,b` and
-  `GET /api/lists/items?title_ids=a,b` accept up to 100 unique title IDs and
-  omit titles without state. The singular `title_id` membership URL remains
-  compatible. Library uses server-rendered state plus a user-scoped Upstash
-  cache-aside snapshot with a 15-minute TTL; successful list/status mutations
-  invalidate the relevant cache, while Redis failures fall back to Supabase.
-- **Localization:** `en` is the deterministic default for existing URLs;
-  Spanish pages live under `/es`. API, auth callback, OpenAPI, asset, and
-  standalone TV contracts remain unlocalized.
+- `apps/web` – Vite SPA (main + `tv` entry)
+- `apps/api` – Go API + worker + migraciones
+- `deploy/watchily` – Compose, nginx, bootstrap VPS
+- `apps/android` / `apps/android-tv` – clientes nativos
+- `lg-tv-hosted` / `tizen-tv-hosted` – shells TV → `/tv`
+- `docs/schema.md` – schema de datos
+- `docs/auth-and-clients.md` – auth por superficie
 
 ## LG & Samsung TV
 
 - **Hosted shells**: `lg-tv-hosted/` (IPK) and `tizen-tv-hosted/` (WGT) redirect to `https://watchily.wayool.com/tv`.
 - **Scripts**: `npm run tv:package` / `tv:install` (LG); `npm run tizen:package` / `tizen:install` (Samsung).
-- **Docs**: [docs/tv-packaging.md](docs/tv-packaging.md) (Dev Mode, stores, version bumps), [docs/tv-streaming-urls.md](docs/tv-streaming-urls.md) (Watch now / native launch).
-- **Modo TV React**: shell `TvChrome` + Library/Search/Title/Settings. Detección por User-Agent o `?device=tv`.
-- **Navegación**: foco espacial (`src/lib/tv-spatial-nav.ts`) + mando.
+- **Docs**: [docs/tv-packaging.md](docs/tv-packaging.md), [docs/tv-streaming-urls.md](docs/tv-streaming-urls.md).
+- **Entry**: Vite `tv.html` / `/tv` (pairing code + poll against Go).
 
-## Production practices
+## CI / quality
 
-- **Pre-commit:** Husky runs lint-staged (`eslint --fix`, `prettier --write`) on staged `*.ts` / `*.tsx`.
-- **API contracts:** Zod schemas for priority `/api/*` routes → OpenAPI via `@asteasolutions/zod-to-openapi` → Scalar UI at `/api-docs` (spec JSON at `/api/openapi`).
-- **Observability:** `@sentry/nextjs` on web/TV (`platform=web|webos` tags); `@sentry/react-native` on Expo (`platform=mobile`). `SENTRY_DSN`, `SENTRY_ORG`, and `SENTRY_PROJECT` are optional. Auth tokens and emails are scrubbed from breadcrumbs. **Core Web Vitals (RUM):** Sentry Performance → Web Vitals (`browserTracingIntegration`, 10% sample in prod). **Lab:** Lighthouse CI on PRs (`.github/workflows/lighthouse.yml`). Dev probe: `GET /api/debug/sentry`; verify with `npm run test:observability`.
-- **Analytics:** Configure `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` together to enable the privacy-safe PostHog contract. Missing either variable disables analytics without affecting the app.
-- **Async jobs:** Inngest refreshes watchlist title availability into `title_availability_cache` on add-to-list and daily cron when `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` are both configured. Supabase Queues alternative: [`docs/supabase-queues-alternative.md`](docs/supabase-queues-alternative.md).
-- **Rate limiting:** Upstash sliding window (20 req/min/user) on `GET /api/titles/search` when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are both configured. Verify with `npm run test:rate-limit`.
-- **CI:** Supabase RLS isolation tests (`.github/workflows/rls.yml`); CodeQL; Playwright landing smoke on PRs (`npm run test:e2e`, workflow `e2e.yml`).
-- **RLS tests:** Row-level security policies in `supabase/migrations/` are verified with Vitest against local Supabase (`supabase start` then `npm run test:rls`). Covers profiles, lists, likes, and `pairing_codes` isolation. CI runs `.github/workflows/rls.yml` on PRs.
-- **Security scanning:** CodeQL (`.github/workflows/codeql.yml`); Dependabot for npm and GitHub Actions.
+- Playwright: `npm run test:e2e` (Vite → Go). Auth suite needs `.env.test` (see `.env.test.example`).
+- Go unit: `npm run test:unit:api`
+- Web unit: `npm run test:unit`
+- Lighthouse CI against Vite preview (`.github/workflows/lighthouse.yml`)
+- CodeQL (`.github/workflows/codeql.yml`)
+

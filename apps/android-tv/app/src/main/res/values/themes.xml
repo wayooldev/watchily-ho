@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.WatchilyTv" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF0B1120</item>
+        <item name="android:colorPrimary">#FFE5B00B</item>
+    </style>
+</resources>
