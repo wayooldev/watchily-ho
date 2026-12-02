@@ -1,0 +1,204 @@
+package streaming
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+const rapidAPIHost = "streaming-availability.p.rapidapi.com"
+
+func (c *Client) saSearch(ctx context.Context, q, typ, country string) []Title {
+	if country == "" {
+		country = "MX"
+	}
+	country = strings.ToLower(country)
+	if c.motnKey != "" {
+		if titles := c.saSearchDirect(ctx, q, typ, country); len(titles) > 0 {
+			return titles
+		}
+	}
+	if c.saRapidKey != "" {
+		return c.saSearchRapidAPI(ctx, q, typ, country)
+	}
+	return nil
+}
+
+func (c *Client) saSearchDirect(ctx context.Context, q, typ, country string) []Title {
+	u, _ := url.Parse("https://api.movieofthenight.com/v4/shows/search/title")
+	qs := u.Query()
+	qs.Set("title", q)
+	qs.Set("country", country)
+	qs.Set("output_language", "es")
+	u.RawQuery = qs.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("X-API-Key", c.motnKey)
+	return c.decodeSASearch(ctx, req, typ)
+}
+
+func (c *Client) saSearchRapidAPI(ctx context.Context, q, typ, country string) []Title {
+	u, _ := url.Parse(fmt.Sprintf("https://%s/shows/search/title", rapidAPIHost))
+	qs := u.Query()
+	qs.Set("title", q)
+	qs.Set("country", country)
+	qs.Set("output_language", "es")
+	u.RawQuery = qs.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("X-RapidAPI-Key", c.saRapidKey)
+	req.Header.Set("X-RapidAPI-Host", rapidAPIHost)
+	return c.decodeSASearch(ctx, req, typ)
+}
+
+type saShow struct {
+	ID          string         `json:"id"`
+	ImdbID      string         `json:"imdbId"`
+	TmdbID      any            `json:"tmdbId"`
+	Title       string         `json:"title"`
+	ShowType    string         `json:"showType"`
+	Type        string         `json:"type"`
+	Year        int            `json:"year"`
+	ReleaseYear int            `json:"releaseYear"`
+	Overview    string         `json:"overview"`
+	PosterURLs  map[string]any `json:"posterURLs"`
+	ImageSet    map[string]any `json:"imageSet"`
+}
+
+func (c *Client) decodeSASearch(ctx context.Context, req *http.Request, typ string) []Title {
+	res, err := c.http.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		return nil
+	}
+	var payload json.RawMessage
+	if err := json.NewDecoder(res.Body).Decode(&payload); err != nil {
+		return nil
+	}
+	shows, err := parseSAShowList(payload)
+	if err != nil || len(shows) == 0 {
+		return nil
+	}
+	out := make([]Title, 0, min(len(shows), 20))
+	for i, show := range shows {
+		if i >= 20 {
+			break
+		}
+		title := mapSAShowToTitle(show, i)
+		if typ != "" && title.Type != mapSAFilterType(typ) {
+			continue
+		}
+		out = append(out, title)
+	}
+	if typ != "" && len(out) == 0 {
+		// SA might not have typed matches; return unfiltered slice when filters remove all.
+		for i, show := range shows {
+			if i >= 20 {
+				break
+			}
+			out = append(out, mapSAShowToTitle(show, i))
+		}
+	}
+	return out
+}
+
+func parseSAShowList(raw json.RawMessage) ([]saShow, error) {
+	var arr []saShow
+	if err := json.Unmarshal(raw, &arr); err == nil {
+		return arr, nil
+	}
+	var wrapped struct {
+		Result []saShow `json:"result"`
+	}
+	if err := json.Unmarshal(raw, &wrapped); err != nil {
+		return nil, err
+	}
+	return wrapped.Result, nil
+}
+
+func mapSAFilterType(typ string) string {
+	switch typ {
+	case "series", "tv", "tv_series":
+		return "series"
+	default:
+		return "movie"
+	}
+}
+
+func mapSAShowToTitle(show saShow, idx int) Title {
+	id := strings.TrimSpace(show.ID)
+	if id == "" && show.ImdbID != "" {
+		id = show.ImdbID
+	} else if id == "" && show.TmdbID != nil {
+		id = fmt.Sprint(show.TmdbID)
+	} else if id == "" {
+		id = fmt.Sprintf("sa-%d", idx)
+	}
+	showType := show.ShowType
+	if showType == "" {
+		showType = show.Type
+	}
+	t := "movie"
+	if showType == "series" || showType == "tv" || showType == "tv_series" {
+		t = "series"
+	}
+	year := show.Year
+	if year == 0 {
+		year = show.ReleaseYear
+	}
+	var yearAny any
+	if year != 0 {
+		yearAny = year
+	}
+	return Title{
+		ID:        id,
+		Title:     show.Title,
+		Type:      t,
+		Year:      yearAny,
+		PosterURL: saPosterURL(show),
+		Overview:  show.Overview,
+		ImdbID:    show.ImdbID,
+		TmdbID:    show.TmdbID,
+	}
+}
+
+func saPosterURL(show saShow) string {
+	if show.PosterURLs != nil {
+		if s, ok := show.PosterURLs["original"].(string); ok && s != "" {
+			return s
+		}
+		if s, ok := show.PosterURLs["500"].(string); ok && s != "" {
+			return s
+		}
+	}
+	if show.ImageSet != nil {
+		if vp, ok := show.ImageSet["verticalPoster"].(map[string]any); ok {
+			for _, k := range []string{"w720", "w600", "w360"} {
+				if s, ok := vp[k].(string); ok && s != "" {
+					return s
+				}
+			}
+		}
+		if s, ok := show.ImageSet["poster"].(string); ok && s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}

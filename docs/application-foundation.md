@@ -125,8 +125,12 @@ the focused analytics test.
 
 ## Provider composition for streaming
 
-Watchmode is the required primary search/metadata provider. For regions where
-Watchmode is not plan-enabled, the unified streaming layer uses
+Watchmode is the required primary search/metadata provider. The Go API search
+handler falls back to Watchmode `/search/`, then Streaming Availability
+(`MOVIEOFTHENIGHT_API_KEY` or RapidAPI `STREAMING_AVAILABILITY_API_KEY` /
+`RAPIDAPI_KEY`) when autocomplete fails or Watchmode quota returns HTTP 429.
+
+For regions where Watchmode is not plan-enabled, the unified streaming layer uses
 `MOVIEOFTHENIGHT_API_KEY` first and then the RapidAPI fallback
 (`STREAMING_AVAILABILITY_API_KEY` or `RAPIDAPI_KEY`) when
 `AVAILABILITY_SA_FOR_UNSUPPORTED_REGIONS` is enabled. These credentials are

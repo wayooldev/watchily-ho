@@ -22,88 +22,176 @@ type Title struct {
 }
 
 type Client struct {
-	apiKey string
-	http   *http.Client
+	watchmodeKey string
+	motnKey      string
+	saRapidKey   string
+	http         *http.Client
 }
 
 func NewClientFromEnv() *Client {
+	sa := os.Getenv("STREAMING_AVAILABILITY_API_KEY")
+	if sa == "" {
+		sa = os.Getenv("RAPIDAPI_KEY")
+	}
 	return &Client{
-		apiKey: os.Getenv("WATCHMODE_API_KEY"),
-		http:   &http.Client{Timeout: 12 * time.Second},
+		watchmodeKey: os.Getenv("WATCHMODE_API_KEY"),
+		motnKey:      os.Getenv("MOVIEOFTHENIGHT_API_KEY"),
+		saRapidKey:   sa,
+		http:         &http.Client{Timeout: 12 * time.Second},
 	}
 }
 
-func (c *Client) Search(ctx context.Context, q, typ, country string) ([]Title, error) {
-	if c.apiKey == "" {
-		return []Title{}, nil
+func watchmodeTypesParam(typ string) string {
+	switch typ {
+	case "series", "tv", "tv_series":
+		return "tv_series"
+	case "movie":
+		return "movie"
+	case "":
+		return ""
+	default:
+		return typ
+	}
+}
+
+func mapWatchmodeType(wmType string) string {
+	if wmType == "tv_series" || wmType == "tv_miniseries" {
+		return "series"
+	}
+	return "movie"
+}
+
+func filterTitlesByType(titles []Title, typ string) []Title {
+	if typ == "" {
+		return titles
+	}
+	want := mapWatchmodeType(watchmodeTypesParam(typ))
+	out := make([]Title, 0, len(titles))
+	for _, t := range titles {
+		if t.Type == want {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func watchmodeQuotaStatus(code int) bool {
+	return code == http.StatusTooManyRequests || code == 402 || code == 403
+}
+
+func (c *Client) watchmodeAutocomplete(ctx context.Context, q, typ string) ([]Title, bool) {
+	if c.watchmodeKey == "" {
+		return nil, false
 	}
 	u, _ := url.Parse("https://api.watchmode.com/v1/autocomplete-search/")
 	qs := u.Query()
-	qs.Set("apiKey", c.apiKey)
+	qs.Set("apiKey", c.watchmodeKey)
 	qs.Set("search_value", q)
 	qs.Set("search_type", "2")
-	if typ != "" {
-		switch typ {
-		case "series", "tv", "tv_series":
-			qs.Set("types", "tv_series")
-		case "movie":
-			qs.Set("types", "movie")
-		default:
-			qs.Set("types", typ)
-		}
+	if types := watchmodeTypesParam(typ); types != "" {
+		qs.Set("types", types)
 	}
 	u.RawQuery = qs.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
 	defer res.Body.Close()
 	if res.StatusCode >= 300 {
-		return nil, fmt.Errorf("watchmode search status %d", res.StatusCode)
+		return nil, watchmodeQuotaStatus(res.StatusCode)
 	}
 	var raw struct {
 		Results []struct {
-			ID         int    `json:"id"`
-			Name       string `json:"name"`
-			Type       string `json:"type"`
-			Year       any    `json:"year"`
-			ImageURL   string `json:"image_url"`
-			ImdbID     string `json:"imdb_id"`
-			TmdbID     any    `json:"tmdb_id"`
+			ID       int    `json:"id"`
+			Name     string `json:"name"`
+			Type     string `json:"type"`
+			Year     any    `json:"year"`
+			ImageURL string `json:"image_url"`
+			ImdbID   string `json:"imdb_id"`
+			TmdbID   any    `json:"tmdb_id"`
 		} `json:"results"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&raw); err != nil {
-		return nil, err
+		return nil, false
 	}
 	out := make([]Title, 0, len(raw.Results))
 	for _, r := range raw.Results {
-		t := "movie"
-		if r.Type == "tv_series" || r.Type == "tv_miniseries" {
-			t = "series"
-		}
 		out = append(out, Title{
 			ID:        fmt.Sprintf("%d", r.ID),
 			Title:     r.Name,
-			Type:      t,
+			Type:      mapWatchmodeType(r.Type),
 			Year:      r.Year,
 			PosterURL: r.ImageURL,
 			ImdbID:    r.ImdbID,
 			TmdbID:    r.TmdbID,
 		})
 	}
-	_ = country
-	return out, nil
+	return filterTitlesByType(out, typ), false
+}
+
+func (c *Client) watchmodeTitleSearch(ctx context.Context, q, typ string) ([]Title, bool) {
+	if c.watchmodeKey == "" {
+		return nil, false
+	}
+	u, _ := url.Parse("https://api.watchmode.com/v1/search/")
+	qs := u.Query()
+	qs.Set("apiKey", c.watchmodeKey)
+	qs.Set("search_field", "name")
+	qs.Set("search_value", q)
+	if types := watchmodeTypesParam(typ); types != "" {
+		qs.Set("types", types)
+	}
+	u.RawQuery = qs.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, false
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return nil, false
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		return nil, watchmodeQuotaStatus(res.StatusCode)
+	}
+	var raw struct {
+		TitleResults []struct {
+			ID     int    `json:"id"`
+			Name   string `json:"name"`
+			Type   string `json:"type"`
+			Year   any    `json:"year"`
+			Image  string `json:"image"`
+			ImdbID string `json:"imdb_id"`
+			TmdbID any    `json:"tmdb_id"`
+		} `json:"title_results"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&raw); err != nil {
+		return nil, false
+	}
+	out := make([]Title, 0, len(raw.TitleResults))
+	for _, r := range raw.TitleResults {
+		out = append(out, Title{
+			ID:        fmt.Sprintf("%d", r.ID),
+			Title:     r.Name,
+			Type:      mapWatchmodeType(r.Type),
+			Year:      r.Year,
+			PosterURL: r.Image,
+			ImdbID:    r.ImdbID,
+			TmdbID:    r.TmdbID,
+		})
+	}
+	return filterTitlesByType(out, typ), false
 }
 
 func (c *Client) Details(ctx context.Context, titleID string) (map[string]any, error) {
-	if c.apiKey == "" {
+	if c.watchmodeKey == "" {
 		return map[string]any{"id": titleID}, nil
 	}
-	u := fmt.Sprintf("https://api.watchmode.com/v1/title/%s/details/?apiKey=%s", url.PathEscape(titleID), url.QueryEscape(c.apiKey))
+	u := fmt.Sprintf("https://api.watchmode.com/v1/title/%s/details/?apiKey=%s", url.PathEscape(titleID), url.QueryEscape(c.watchmodeKey))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
@@ -124,7 +212,7 @@ func (c *Client) Details(ctx context.Context, titleID string) (map[string]any, e
 }
 
 func (c *Client) Sources(ctx context.Context, titleID, country string) ([]map[string]any, error) {
-	if c.apiKey == "" {
+	if c.watchmodeKey == "" {
 		return []map[string]any{}, nil
 	}
 	if country == "" {
@@ -132,7 +220,7 @@ func (c *Client) Sources(ctx context.Context, titleID, country string) ([]map[st
 	}
 	u := fmt.Sprintf(
 		"https://api.watchmode.com/v1/title/%s/sources/?apiKey=%s&regions=%s",
-		url.PathEscape(titleID), url.QueryEscape(c.apiKey), url.QueryEscape(country),
+		url.PathEscape(titleID), url.QueryEscape(c.watchmodeKey), url.QueryEscape(country),
 	)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {

@@ -215,16 +215,23 @@ func (s *Server) handleTitlesSearch(w http.ResponseWriter, r *http.Request) {
 	if country == "" {
 		_ = s.pool.QueryRow(r.Context(), `SELECT COALESCE(country_code, 'MX') FROM profiles WHERE id=$1`, userID).Scan(&country)
 	}
-	titles, err := s.streaming.Search(r.Context(), q, r.URL.Query().Get("type"), country)
+	res, err := s.streaming.SearchWithMeta(r.Context(), q, r.URL.Query().Get("type"), country)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "search failed"})
 		return
 	}
-	out := make([]map[string]any, 0, len(titles))
-	for _, t := range titles {
+	out := make([]map[string]any, 0, len(res.Titles))
+	for _, t := range res.Titles {
 		out = append(out, toUnifiedTitle(t))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"titles": out, "totalCount": len(out)})
+	payload := map[string]any{"titles": out, "totalCount": len(out)}
+	if res.Provider != "" && res.Provider != "watchmode_autocomplete" && res.Provider != "watchmode_search" {
+		payload["searchProvider"] = res.Provider
+	}
+	if res.WatchmodeQuota && res.Provider != "watchmode_autocomplete" && res.Provider != "watchmode_search" {
+		payload["watchmodeQuotaExceeded"] = true
+	}
+	writeJSON(w, http.StatusOK, payload)
 }
 
 func (s *Server) handleTitlesPopular(w http.ResponseWriter, r *http.Request) {
