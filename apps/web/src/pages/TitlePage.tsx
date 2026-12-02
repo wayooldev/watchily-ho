@@ -1,27 +1,30 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/react";
 import { useParams } from "react-router-dom";
+import { useAuth } from "@clerk/react";
 import { useTranslation } from "react-i18next";
-import { apiFetch } from "@/lib/api";
+import { TitleTile } from "@/components/title-tile";
+import { TitleActions } from "@/components/title-actions";
+import type { UnifiedTitle } from "@/types/streaming";
 
 export function TitlePage() {
   const { id } = useParams();
   const { t } = useTranslation();
-  const { getToken } = useAuth();
-  const [details, setDetails] = useState<Record<string, unknown> | null>(null);
+  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const [title, setTitle] = useState<UnifiedTitle | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id) return;
+    if (!isLoaded || !isSignedIn || !id) return;
     let cancelled = false;
     (async () => {
       try {
         const token = await getToken();
-        const data = await apiFetch<Record<string, unknown>>(
-          `/api/titles/${id}`,
-          { token },
-        );
-        if (!cancelled) setDetails(data);
+        const res = await fetch(`/api/titles/${id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = (await res.json()) as UnifiedTitle;
+        if (!cancelled) setTitle(data);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "error");
       }
@@ -29,21 +32,40 @@ export function TitlePage() {
     return () => {
       cancelled = true;
     };
-  }, [getToken, id]);
+  }, [getToken, id, isLoaded, isSignedIn]);
 
-  const title = (details?.title as string) || (details?.name as string) || id;
-
+  if (!isLoaded || (!title && !error)) {
+    return (
+      <main className="container mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <p className="text-muted-foreground">{t("common.loading")}</p>
+      </main>
+    );
+  }
+  if (error || !title) {
+    return (
+      <main className="container mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <p className="text-destructive">{error || t("title.notFound")}</p>
+      </main>
+    );
+  }
   return (
     <main className="container mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-bold">{title}</h1>
-      {error ? <p className="mt-4 text-sm text-destructive">{error}</p> : null}
-      {details ? (
-        <pre className="mt-6 overflow-auto rounded border border-white/10 bg-black/30 p-4 text-xs">
-          {JSON.stringify(details, null, 2)}
-        </pre>
-      ) : (
-        <p className="mt-6 text-muted-foreground">{t("common.loading")}</p>
-      )}
+      <div className="grid gap-8 md:grid-cols-[240px_1fr]">
+        <TitleTile title={title} />
+        <div>
+          <h1 className="text-3xl font-bold">{title.name}</h1>
+          {title.overview ? (
+            <p className="mt-4 text-muted-foreground">{title.overview}</p>
+          ) : null}
+          <div className="mt-6">
+            <TitleActions
+              titleId={title.id}
+              titleType={title.type === "movie" ? "movie" : "series"}
+              titleName={title.name}
+            />
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

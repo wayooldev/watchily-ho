@@ -34,25 +34,22 @@ App tipo JustWatch: descubre dónde ver películas y series en streaming.
 
 Auth/clientes: [`docs/auth-and-clients.md`](docs/auth-and-clients.md). Cutover: `openspec/changes/migrate-next-to-go-vite`.
 
-## Setup
+## Setup local
 
-### Frontend (`apps/web`)
+Igual que Passward / TravelPanda: dos terminales desde la raíz del repo.
 
 ```bash
-cd apps/web
-cp .env.local.example .env.local   # VITE_CLERK_PUBLISHABLE_KEY, etc.
 bun install
-bun run dev                        # http://localhost:5173
+cp apps/web/.env.local.example apps/web/.env.local   # VITE_CLERK_*
+cp apps/api/.env.example apps/api/.env               # DATABASE_URL=…@db.wayool.com… + Clerk
 ```
-
-### API (`apps/api` / VPS)
 
 ```bash
-cd apps/api
-cp .env.example .env               # DATABASE_URL, CLERK_*, REDIS_URL, provider keys
-go test ./...
-# Producción: deploy/watchily compose + nginx TLS en api.watchily.wayool.com
+bun run dev:api    # Go → Postgres VPS (db.wayool.com); http://127.0.0.1:8080
+bun run dev        # Vite; proxy /api → :8080; http://127.0.0.1:5173
 ```
+
+`apps/api` carga `apps/api/.env` solo (como Passward). En VPS usa `shared-postgres`; en local `db.wayool.com:5432`. `REDIS_URL` vacío = sin Redis.
 
 Nunca pongas `DATABASE_URL`, `CLERK_SECRET_KEY` ni webhook secrets en Vercel frontend. Solo `VITE_*` publishable.
 

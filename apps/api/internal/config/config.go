@@ -18,6 +18,7 @@ type Config struct {
 }
 
 func Load() Config {
+	loadDotEnv()
 	addr := getenv("ADDR", ":8080")
 	origins := splitCSV(getenv("CORS_ORIGINS", "http://localhost:5173,https://watchily.wayool.com"))
 	jwks := strings.TrimSpace(os.Getenv("CLERK_JWKS_URL"))
@@ -30,7 +31,8 @@ func Load() Config {
 	return Config{
 		Addr:           addr,
 		DatabaseURL:    os.Getenv("DATABASE_URL"),
-		RedisURL:       getenv("REDIS_URL", "redis://127.0.0.1:6379/0"),
+		// Empty REDIS_URL disables Redis (local without tunnel). VPS sets compose URL.
+		RedisURL:       strings.TrimSpace(os.Getenv("REDIS_URL")),
 		ClerkSecretKey: os.Getenv("CLERK_SECRET_KEY"),
 		ClerkJWKSURL:   jwks,
 		CORSOrigins:    origins,

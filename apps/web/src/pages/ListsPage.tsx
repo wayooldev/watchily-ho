@@ -1,6 +1,6 @@
-import { LibraryPage } from "./LibraryPage";
+import { Navigate } from "react-router-dom";
 
-/** Lists hub reuses library list cards for now. */
+/** Lists index redirects to library (same as product UX). */
 export function ListsPage() {
-  return <LibraryPage />;
+  return <Navigate to="/library" replace />;
 }
