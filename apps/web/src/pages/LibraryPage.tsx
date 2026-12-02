@@ -163,14 +163,16 @@ export function LibraryPage() {
   );
 
   return (
-    <LibraryContent
-      sections={sections}
-      userProviderIds={providerIds}
-      statusMap={statusMap}
-      prefs={prefs}
-      pendingTitleIds={pendingTitleIds}
-      userScope={userId ?? "anon"}
-      country={country}
-    />
+    <main className="container mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <LibraryContent
+        sections={sections}
+        userProviderIds={providerIds}
+        statusMap={statusMap}
+        prefs={prefs}
+        pendingTitleIds={pendingTitleIds}
+        userScope={userId ?? "anon"}
+        country={country}
+      />
+    </main>
   );
 }

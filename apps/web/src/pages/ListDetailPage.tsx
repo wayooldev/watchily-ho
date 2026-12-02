@@ -58,9 +58,14 @@ export function ListDetailPage() {
           if (enrichRes.ok) {
             const enriched = await enrichRes.json();
             const byId = new Map(
-              (enriched.titles ?? []).map((x: UnifiedTitle) => [x.id, x]),
+              (enriched.titles ?? []).map((x: UnifiedTitle) => {
+                const id = String(x.id);
+                return [id, { ...x, id }] as const;
+              }),
             );
-            setTitles(stubs.map((s) => (byId.get(s.id) as UnifiedTitle) ?? s));
+            setTitles(
+              stubs.map((s) => (byId.get(String(s.id)) as UnifiedTitle) ?? s),
+            );
           } else setTitles(stubs);
         } else setTitles([]);
       } else setTitles([]);
@@ -98,12 +103,14 @@ export function ListDetailPage() {
   }
 
   return (
-    <ListTitlesContent
-      listId={id!}
-      listName={listName}
-      titles={titles}
-      userProviderIds={providerIds}
-      statusMap={statusMap}
-    />
+    <main className="container mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <ListTitlesContent
+        listId={id!}
+        listName={listName}
+        titles={titles}
+        userProviderIds={providerIds}
+        statusMap={statusMap}
+      />
+    </main>
   );
 }

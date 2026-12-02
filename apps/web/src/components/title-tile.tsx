@@ -407,31 +407,32 @@ export function TitleTile({
             }
       }
     >
-      {/* Poster */}
+      {/* Poster — always link to detail (even while enriching) */}
       <div className="relative aspect-2/3 overflow-hidden bg-muted">
-        {pending ? (
-          <div
-            className="absolute inset-0 animate-pulse bg-white/8"
-            aria-hidden
-          />
-        ) : (
-          <Link href={`/title/${title.id}`} className="absolute inset-0 block">
-            {posterUrl ? (
-              <Image
-                src={posterUrl}
-                alt={title.name}
-                fill
-                className="object-cover transition-transform duration-300 group-hover:scale-105"
-                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                unoptimized
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-muted-foreground">
-                {(title.name || "?").slice(0, 2)}
-              </div>
-            )}
-          </Link>
-        )}
+        <Link
+          href={`/title/${encodeURIComponent(String(title.id))}`}
+          className="absolute inset-0 z-0 block"
+        >
+          {pending ? (
+            <div
+              className="absolute inset-0 animate-pulse bg-white/8"
+              aria-hidden
+            />
+          ) : posterUrl ? (
+            <Image
+              src={posterUrl}
+              alt={title.name}
+              fill
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              unoptimized
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-muted-foreground">
+              {(title.name || "?").slice(0, 2)}
+            </div>
+          )}
+        </Link>
 
         {/* Type badge — top left */}
         <span
@@ -485,9 +486,17 @@ export function TitleTile({
       <div className="flex flex-col gap-1.5 p-2 sm:gap-2 sm:p-2.5">
         {/* Title */}
         {pending ? (
-          <div className="h-4 w-3/4 animate-pulse rounded bg-white/10" />
+          <Link
+            href={`/title/${encodeURIComponent(String(title.id))}`}
+            className="min-w-0"
+          >
+            <div className="h-4 w-3/4 animate-pulse rounded bg-white/10" />
+          </Link>
         ) : (
-          <Link href={`/title/${title.id}`} className="min-w-0">
+          <Link
+            href={`/title/${encodeURIComponent(String(title.id))}`}
+            className="min-w-0"
+          >
             <p className="truncate text-xs font-semibold leading-tight text-foreground sm:text-sm">
               {title.name}
             </p>

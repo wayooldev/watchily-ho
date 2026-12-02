@@ -598,14 +598,22 @@ export function LibraryContent({
           if (cancelled) return;
           const titles = data.titles ?? [];
           if (titles.length === 0) continue;
-          const map = new Map(titles.map((t) => [t.id, t]));
+          const map = new Map(
+            titles.map((t) => {
+              const id = String(t.id);
+              return [id, { ...t, id }] as const;
+            }),
+          );
           setSections((prev) =>
             prev.map((section) => ({
               ...section,
-              titles: section.titles.map((t) => map.get(t.id) ?? t),
+              titles: section.titles.map((t) => {
+                const enriched = map.get(String(t.id));
+                return enriched ?? t;
+              }),
             })),
           );
-          setPendingIds((prev) => prev.filter((id) => !map.has(id)));
+          setPendingIds((prev) => prev.filter((id) => !map.has(String(id))));
         }
       };
       await Promise.all([worker(), worker()]);

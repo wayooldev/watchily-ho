@@ -65,7 +65,11 @@ export function ListTitlesContent({
 
   const visible = useMemo(() => {
     if (activeIds.length === 0) return [];
-    return filterTitlesByUserProviders(titles, activeIds);
+    return titles.flatMap((title) => {
+      // Keep stubs visible until enrich fills sources
+      if (title.sources === undefined) return [title];
+      return filterTitlesByUserProviders([title], activeIds);
+    });
   }, [titles, activeIds]);
 
   return (
