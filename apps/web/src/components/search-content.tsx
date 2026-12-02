@@ -56,6 +56,10 @@ export function SearchContent({
   const searched = trimmed.length > 0;
   const [draft, setDraft] = useState(trimmed);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [availabilityById, setAvailabilityById] = useState<
+    Record<string, UnifiedTitle>
+  >({});
+  const enrichStartedRef = useRef<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
   const {
     activeIds: localActiveIds,
@@ -105,16 +109,70 @@ export function SearchContent({
     enabled: searched && effectiveScope !== undefined,
   });
 
+  useEffect(() => {
+    enrichStartedRef.current.clear();
+    setAvailabilityById({});
+  }, [trimmed, urlState.type, activeIds.join(",")]);
+
+  useEffect(() => {
+    const raw = searchQuery.data?.titles ?? [];
+    if (!searched || raw.length === 0) return;
+
+    const ids = raw
+      .filter((title) => !title.sources?.length)
+      .map((title) => String(title.id))
+      .filter((id) => !enrichStartedRef.current.has(id))
+      .slice(0, 16);
+    if (ids.length === 0) return;
+
+    for (const id of ids) enrichStartedRef.current.add(id);
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/library/titles/enrich", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids, country }),
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { titles?: UnifiedTitle[] };
+        const patch: Record<string, UnifiedTitle> = {};
+        for (const t of data.titles ?? []) {
+          const id = String(t.id);
+          patch[id] = { ...t, id };
+        }
+        if (!cancelled && Object.keys(patch).length > 0) {
+          setAvailabilityById((prev) => ({ ...prev, ...patch }));
+        }
+      } catch {
+        // tiles still usable via detail link
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [country, searchQuery.data?.titles, searched]);
+
+  const titlesWithAvailability = useMemo(() => {
+    const titles = searchQuery.data?.titles ?? [];
+    return titles.map((title) => {
+      const id = String(title.id);
+      const extra = availabilityById[id];
+      return extra ? { ...title, ...extra, id } : title;
+    });
+  }, [availabilityById, searchQuery.data?.titles]);
+
   const visibleResults = useMemo(() => {
     if (activeIds.length === 0) return [];
-    const titles = searchQuery.data?.titles ?? [];
     // Autocomplete hits usually have no sources yet — keep them visible.
     // Only apply provider filtering when sources are present.
-    return titles.filter((title) => {
+    return titlesWithAvailability.filter((title) => {
       if (!title.sources?.length) return true;
       return filterTitlesByUserProviders([title], activeIds).length > 0;
     });
-  }, [activeIds, searchQuery.data?.titles]);
+  }, [activeIds, titlesWithAvailability]);
   const interaction = useBatchedInteractionState({
     titleIds: visibleResults.map((title) => title.id),
     userId: effectiveScope,

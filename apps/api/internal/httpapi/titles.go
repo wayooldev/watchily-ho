@@ -256,17 +256,29 @@ func (s *Server) handleTitleGet(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id required"})
 		return
 	}
-	details, err := s.streaming.Details(r.Context(), id)
-	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "details failed"})
-		return
-	}
 	country := r.URL.Query().Get("country")
 	if country == "" {
 		_ = s.pool.QueryRow(r.Context(), `SELECT COALESCE(country_code, 'MX') FROM profiles WHERE id=$1`, userID).Scan(&country)
 	}
 	if country == "" {
 		country = "MX"
+	}
+
+	details, err := s.streaming.Details(r.Context(), id)
+	if err != nil {
+		// Watchmode outage/quota: serve hydrated cache so Watch now / icons still work.
+		if cached := s.readAvailabilityCache(r.Context(), []string{id}, country); len(cached) > 0 {
+			if hit, ok := cached[id]; ok {
+				writeJSON(w, http.StatusOK, hit)
+				return
+			}
+		}
+		if stale := s.readAvailabilityCacheStale(r.Context(), id, country); stale != nil {
+			writeJSON(w, http.StatusOK, stale)
+			return
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "details failed"})
+		return
 	}
 	if sources, err := s.streaming.Sources(r.Context(), id, country); err == nil && len(sources) > 0 {
 		anySources := make([]any, 0, len(sources))
@@ -275,7 +287,9 @@ func (s *Server) handleTitleGet(w http.ResponseWriter, r *http.Request) {
 		}
 		details["sources"] = anySources
 	}
-	writeJSON(w, http.StatusOK, normalizeDetails(details, id))
+	normalized := normalizeDetails(details, id)
+	s.writeAvailabilityCache(r.Context(), country, normalized)
+	writeJSON(w, http.StatusOK, normalized)
 }
 
 func (s *Server) handleTitleSources(w http.ResponseWriter, r *http.Request) {
@@ -336,6 +350,44 @@ func (s *Server) readAvailabilityCache(ctx context.Context, ids []string, countr
 		out[titleID] = normalized
 	}
 	return out
+}
+
+// readAvailabilityCacheStale returns any cached payload for the title (ignores TTL).
+// Used when the streaming provider is down so detail/Watch now still render.
+func (s *Server) readAvailabilityCacheStale(ctx context.Context, id, country string) map[string]any {
+	if s.pool == nil || id == "" {
+		return nil
+	}
+	var raw []byte
+	err := s.pool.QueryRow(ctx, `
+		SELECT payload
+		FROM title_availability_cache
+		WHERE title_id = $1 AND country_code = $2
+		ORDER BY refreshed_at DESC
+		LIMIT 1
+	`, id, country).Scan(&raw)
+	if err != nil || len(raw) == 0 {
+		// Fall back to any country for this title id.
+		err = s.pool.QueryRow(ctx, `
+			SELECT payload
+			FROM title_availability_cache
+			WHERE title_id = $1
+			ORDER BY refreshed_at DESC
+			LIMIT 1
+		`, id).Scan(&raw)
+		if err != nil || len(raw) == 0 {
+			return nil
+		}
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil || payload == nil {
+		return nil
+	}
+	normalized := normalizeDetails(payload, id)
+	if !isHydratedTitle(normalized) {
+		return nil
+	}
+	return normalized
 }
 
 func (s *Server) writeAvailabilityCache(ctx context.Context, country string, title map[string]any) {
@@ -421,6 +473,9 @@ func (s *Server) handleLibraryEnrich(w http.ResponseWriter, r *http.Request) {
 			}
 			normalized, err := s.fetchAndNormalizeTitle(r.Context(), id, country)
 			if err != nil {
+				if stale := s.readAvailabilityCacheStale(r.Context(), id, country); stale != nil {
+					titles = append(titles, stale)
+				}
 				continue
 			}
 			s.writeAvailabilityCache(r.Context(), country, normalized)

@@ -570,7 +570,7 @@ export function TitleTile({
           </div>
         )}
 
-        {/* Ver ahora — desktop/tablet only; on mobile the tile link + platform icons cover it */}
+        {/* Ver ahora — web + PWA (misma UI que antes en escritorio) */}
         {firstSource?.url &&
           (() => {
             const def = getPlatformDef(firstSource.providerName);
@@ -582,7 +582,7 @@ export function TitleTile({
             return (
               <StreamingLink
                 source={firstSource}
-                className="group/play hidden sm:block"
+                className="group/play block w-full"
               >
                 <div
                   role="presentation"

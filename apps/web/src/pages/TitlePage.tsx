@@ -111,7 +111,16 @@ export function TitlePage() {
         const res = await fetch(`/api/titles/${encodeURIComponent(id)}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (!res.ok) throw new Error(await res.text());
+        if (!res.ok) {
+          let message = "details";
+          try {
+            const body = (await res.json()) as { error?: string };
+            if (body?.error) message = body.error;
+          } catch {
+            // ignore non-JSON error bodies
+          }
+          throw new Error(message);
+        }
         const data = (await res.json()) as UnifiedTitle;
         if (!cancelled) {
           setTitle({
@@ -123,7 +132,17 @@ export function TitlePage() {
           });
         }
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "error");
+        if (!cancelled) {
+          const raw = e instanceof Error ? e.message : "error";
+          // Never dump raw JSON into the UI.
+          if (raw.includes("details failed") || raw === "details") {
+            setError("details");
+          } else if (raw.startsWith("{")) {
+            setError("details");
+          } else {
+            setError(raw);
+          }
+        }
       }
     })();
     return () => {
@@ -162,12 +181,19 @@ export function TitlePage() {
   }
 
   if (error || !title) {
+    const message =
+      error === "details"
+        ? t("title.loadFailed", {
+            defaultValue:
+              "Couldn’t load this title right now. Try again in a moment.",
+          })
+        : error && error !== "missing"
+          ? error
+          : t("title.notFound");
     return (
       <main className="container mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <BackButton />
-        <p className="mt-6 text-destructive">
-          {error && error !== "missing" ? error : t("title.notFound")}
-        </p>
+        <p className="mt-6 text-destructive">{message}</p>
       </main>
     );
   }
