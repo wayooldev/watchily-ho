@@ -54,6 +54,6 @@
 - [x] 7.4 Visual QA checklist (web library/title + TV home) signed off — verify screenshots attached or noted in change folder
   - See `qa/NOTES.md` + `qa/web-home.png`, `qa/web-search.png`, `qa/tv-home.png`
 - [x] 7.5 Remove Next/Inngest/Upstash/Neon from production runtime path; update `docs/auth-and-clients.md`, `watchily-context.mdc`, README, deployment rules — verify docs describe Go+Vite+Bun+VPS
-  - Production path is Vite+Go (Vercel rootDirectory `apps/web`). Root `npm run dev/build` point at `apps/web`. Next/Inngest/drizzle/src app tree hard-deleted from repo; `supabase/migrations` kept as historical reference.
+  - Production path is Vite+Go (Vercel rootDirectory `apps/web`). Root `npm run dev/build` point at `apps/web`. Next/Inngest/drizzle/src app tree hard-deleted from repo; `supabase/` folder also removed (SQL canónico en `apps/api/migrations/`).
 - [x] 7.6 Schedule Neon read-only backup window then decommission — verify rollback notes exist in change folder or ops doc
 

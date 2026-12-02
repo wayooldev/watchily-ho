@@ -42,11 +42,11 @@ alwaysApply: true
 - Nunca exponer Secret key / `DATABASE_URL` / provider keys al frontend Vercel.
 
 ## Legado (no usar como camino oficial)
-- Next.js app tree / Inngest / Upstash / Drizzle-on-Neon runtime: **eliminados del repo** tras cutover Go+Vite.
-- Schema histórico: `docs/schema.md`, `supabase/migrations/` (referencia). Migraciones Go: `apps/api` + `deploy/watchily/migrations`.
+- Next.js app tree / Inngest / Upstash / Drizzle / carpeta `supabase/`: **eliminados del repo** tras cutover Go+Vite.
+- Neon queda solo como backup/rollback; runtime = Postgres en VPS.
 
 ## Documentación: mantener actualizada
-- **Schema**: tablas/columnas → `docs/schema.md` (+ migraciones Go).
+- **Schema**: tablas/columnas → `docs/schema.md`; SQL canónico → `apps/api/migrations/`.
 - **Env**: `.env.local.example`, `apps/web/.env.local.example`, `apps/api/.env.example`, `deploy/watchily/.env.example`, esta regla.
 - **APIs / auth / clientes**: README y `docs/auth-and-clients.md`.
 - **Streaming**: `WATCHMODE_API_KEY`, `MOVIEOFTHENIGHT_API_KEY` o `STREAMING_AVAILABILITY_API_KEY` en VPS.
