@@ -1,0 +1,61 @@
+{
+  "name": "Watchily — Dónde ver películas y series",
+  "short_name": "Watchily",
+  "description": "Encuentra dónde ver películas y series en streaming según tus plataformas.",
+  "id": "/",
+  "start_url": "/popular",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05070d",
+  "theme_color": "#0b1120",
+  "lang": "es",
+  "dir": "ltr",
+  "categories": ["entertainment", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icons/192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Populares",
+      "short_name": "Populares",
+      "url": "/popular",
+      "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Buscar",
+      "short_name": "Buscar",
+      "url": "/search",
+      "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Mi biblioteca",
+      "short_name": "Biblioteca",
+      "url": "/library",
+      "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }]
+    }
+  ]
+}

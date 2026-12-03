@@ -5,6 +5,7 @@ import { HeaderClient } from "@/components/header-client";
 import { FooterClient } from "@/components/footer-client";
 import { PageTransition } from "@/components/page-transition";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 
 export function AppShell() {
   const { t } = useTranslation();
@@ -45,6 +46,7 @@ export function AppShell() {
         </PageTransition>
       </div>
       <FooterClient />
+      <InstallPrompt />
     </div>
   );
 }
