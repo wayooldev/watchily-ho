@@ -32,10 +32,6 @@
   "exclude": [
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
-    "src/components/auth-dialog.tsx",
-    "src/components/auth-inline-card.tsx",
-    "src/components/footer.tsx",
-    "src/components/header.tsx",
     "src/components/tv-chrome.tsx",
     "src/components/tv-page-client.tsx",
     "src/lib/lists/order.ts",
