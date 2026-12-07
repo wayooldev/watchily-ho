@@ -454,16 +454,23 @@ func (s *Server) handleLibraryEnrich(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		IDs     []string `json:"ids"`
 		Country string   `json:"country"`
+		// mode=fast: return cache hits as-is (posters/names) without SA/provider round-trips.
+		Mode string `json:"mode"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	country := strings.ToUpper(strings.TrimSpace(body.Country))
 	if country == "" {
 		country = "MX"
 	}
+	fast := strings.EqualFold(strings.TrimSpace(body.Mode), "fast")
 
 	if len(body.IDs) > 0 {
-		if len(body.IDs) > 24 {
-			body.IDs = body.IDs[:24]
+		limit := 24
+		if fast {
+			limit = 48
+		}
+		if len(body.IDs) > limit {
+			body.IDs = body.IDs[:limit]
 		}
 		ids := make([]string, 0, len(body.IDs))
 		seen := map[string]struct{}{}
@@ -480,20 +487,33 @@ func (s *Server) handleLibraryEnrich(w http.ResponseWriter, r *http.Request) {
 		}
 
 		cached := s.readAvailabilityCache(r.Context(), ids, country)
+		if fast {
+			// Also accept stale cache for first paint.
+			anyCache := s.readAvailabilityCacheAny(r.Context(), ids, country)
+			for id, hit := range anyCache {
+				if _, ok := cached[id]; !ok {
+					cached[id] = hit
+				}
+			}
+		}
 		titles := make([]map[string]any, 0, len(ids))
 		for _, id := range ids {
 			if hit, ok := cached[id]; ok {
-				// Metadata-only cache (common after Watchmode quota): still fill MX sources via SA.
-				if streaming.HasSources(hit) {
+				if fast || streaming.HasSources(hit) {
 					titles = append(titles, hit)
 					continue
 				}
+				// Metadata-only cache (common after Watchmode quota): still fill MX sources via SA.
 				filled := s.streaming.AttachSAAvailability(r.Context(), id, country, hit)
 				normalized := normalizeDetails(filled, id)
 				if streaming.HasSources(normalized) {
 					s.writeAvailabilityCache(r.Context(), country, normalized)
 				}
 				titles = append(titles, normalized)
+				continue
+			}
+			if fast {
+				// Skip slow provider calls; caller can re-enrich without mode=fast.
 				continue
 			}
 			normalized, err := s.fetchAndNormalizeTitle(r.Context(), id, country)

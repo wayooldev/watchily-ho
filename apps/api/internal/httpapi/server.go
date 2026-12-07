@@ -80,6 +80,7 @@ func (s *Server) routes() {
 		s.mux.Handle("PATCH /api/profile", authz(http.HandlerFunc(s.handleProfilePatch)))
 		s.mux.Handle("GET /api/profile/providers", authz(http.HandlerFunc(s.handleProvidersGet)))
 		s.mux.Handle("PUT /api/profile/providers", authz(http.HandlerFunc(s.handleProvidersPut)))
+		s.mux.Handle("GET /api/library/boot", authz(http.HandlerFunc(s.handleLibraryBoot)))
 		s.mux.Handle("GET /api/library/prefs", authz(http.HandlerFunc(s.handleLibraryPrefsGet)))
 		s.mux.Handle("PATCH /api/library/prefs", authz(http.HandlerFunc(s.handleLibraryPrefsPatch)))
 		s.mux.Handle("GET /api/likes", authz(http.HandlerFunc(s.handleLikesGet)))

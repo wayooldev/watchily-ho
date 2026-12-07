@@ -88,8 +88,8 @@ import { useBatchedInteractionState } from "@/hooks/use-batched-interaction-stat
 import { useTvMode } from "@/components/tv-mode-context";
 
 const COLLAPSED_KEY = "watchily.library.collapsed";
-const ENRICH_BATCH = 12;
-const ENRICH_SEED = 16;
+const ENRICH_BATCH = 24;
+const ENRICH_SEED = 32;
 
 function EnrichOnVisible({
   titleId,
@@ -586,13 +586,34 @@ export function LibraryContent({
   const enrichMutation = useMutation({
     mutationKey: queryKeys.libraryEnrichment(country, effectiveScope ?? null),
     mutationFn: async (ids: string[]): Promise<LibraryEnrichmentResponse> => {
-      const response = await fetch("/api/library/titles/enrich", {
+      // Fast path: Postgres cache only (posters/names) — no SA/Watchmode latency.
+      const fastRes = await fetch("/api/library/titles/enrich", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids, country }),
+        body: JSON.stringify({ ids, country, mode: "fast" }),
       });
-      if (!response.ok) throw new Error("Could not enrich library titles");
-      return (await response.json()) as LibraryEnrichmentResponse;
+      if (!fastRes.ok) throw new Error("Could not enrich library titles");
+      const fastData = (await fastRes.json()) as LibraryEnrichmentResponse;
+      const fastTitles = fastData.titles ?? [];
+      const needsSourcesOrMissing = ids.filter((id) => {
+        const hit = fastTitles.find((t) => String(t.id) === String(id));
+        if (!hit) return true;
+        return !Array.isArray(hit.sources) || hit.sources.length === 0;
+      });
+      if (needsSourcesOrMissing.length === 0) return fastData;
+
+      // Slow path: fill missing titles and/or platform sources.
+      const fullRes = await fetch("/api/library/titles/enrich", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: needsSourcesOrMissing, country }),
+      });
+      if (!fullRes.ok) return fastData;
+      const fullData = (await fullRes.json()) as LibraryEnrichmentResponse;
+      const byId = new Map<string, (typeof fastTitles)[number]>();
+      for (const t of fastTitles) byId.set(String(t.id), t);
+      for (const t of fullData.titles ?? []) byId.set(String(t.id), t);
+      return { titles: [...byId.values()] };
     },
   });
   const enrichTitles = enrichMutation.mutateAsync;

@@ -9,9 +9,33 @@ import type {
   WatchStatus,
 } from "@/types/library";
 import type { UnifiedTitle } from "@/types/streaming";
+import { isLibraryTitleHydrated } from "@/lib/streaming/hydrate";
 
-type ListRow = { id: string; name: string; item_count: number };
-type ListItem = { id: string; title_id: string; title_type: string };
+type BootListItem = {
+  id: string;
+  title_id: string;
+  title_type: string;
+  position: number;
+};
+
+type BootList = {
+  id: string;
+  name: string;
+  position: number;
+  item_count: number;
+  items: BootListItem[];
+};
+
+type LibraryBootResponse = {
+  country?: string;
+  prefs?: { statusFilter?: string; titleSort?: string };
+  lists?: BootList[];
+  statuses?:
+    | Record<string, string>
+    | Array<{ title_id: string; status: string }>;
+  selectedProviders?: string[];
+  titles?: Record<string, UnifiedTitle>;
+};
 
 type LibraryCachePayload = {
   sections: ListSection[];
@@ -64,6 +88,67 @@ function writeLibraryCache(
   }
 }
 
+function mergeHydratedTitles(
+  sections: ListSection[],
+  previous: ListSection[] | null | undefined,
+  titlesById?: Record<string, UnifiedTitle> | null,
+): ListSection[] {
+  const byId = new Map<string, UnifiedTitle>();
+  if (previous) {
+    for (const section of previous) {
+      for (const title of section.titles) {
+        if (isLibraryTitleHydrated(title)) byId.set(String(title.id), title);
+      }
+    }
+  }
+  if (titlesById) {
+    for (const [id, title] of Object.entries(titlesById)) {
+      if (title && isLibraryTitleHydrated(title)) {
+        byId.set(String(id), { ...title, id: String(title.id ?? id) });
+      }
+    }
+  }
+  return sections.map((section) => ({
+    ...section,
+    titles: section.titles.map((stub) => byId.get(String(stub.id)) ?? stub),
+  }));
+}
+
+function parseStatusMap(raw: LibraryBootResponse["statuses"]): StatusMap {
+  const next: StatusMap = {};
+  if (!raw) return next;
+  if (Array.isArray(raw)) {
+    for (const row of raw) {
+      if (row.status === "watching" || row.status === "finished") {
+        next[row.title_id] = row.status as WatchStatus;
+      }
+    }
+    return next;
+  }
+  for (const [id, status] of Object.entries(raw)) {
+    if (status === "watching" || status === "finished") {
+      next[id] = status;
+    }
+  }
+  return next;
+}
+
+function prefetchPosters(sections: ListSection[], limit = 16) {
+  if (typeof window === "undefined") return;
+  let count = 0;
+  for (const section of sections) {
+    for (const title of section.titles) {
+      const url = title.poster;
+      if (!url?.startsWith("http")) continue;
+      const img = new window.Image();
+      img.decoding = "async";
+      img.src = url;
+      count += 1;
+      if (count >= limit) return;
+    }
+  }
+}
+
 export function LibraryPage() {
   const { t } = useTranslation();
   const { getToken, isLoaded, isSignedIn, userId } = useAuth();
@@ -87,6 +172,7 @@ export function LibraryPage() {
       setStatusMap(cached.statusMap);
       setProviderIds(cached.providerIds);
       setCountry(cached.country || "MX");
+      prefetchPosters(cached.sections);
     }
 
     let cancelled = false;
@@ -94,109 +180,50 @@ export function LibraryPage() {
       try {
         const token = await getToken();
         const headers = { Authorization: `Bearer ${token}` };
-        const [listsRes, prefsRes, statusRes, providersRes, profileRes] =
-          await Promise.all([
-            fetch("/api/lists", { headers }),
-            fetch("/api/library/prefs", { headers }),
-            fetch("/api/watch-status", { headers }),
-            fetch("/api/profile/providers", { headers }),
-            fetch("/api/profile", { headers }),
-          ]);
-        if (!listsRes.ok) throw new Error(await listsRes.text());
-        const listsJson = (await listsRes.json()) as { lists: ListRow[] };
-        const lists = listsJson.lists ?? [];
+        const bootRes = await fetch("/api/library/boot", { headers });
+        if (!bootRes.ok) throw new Error(await bootRes.text());
+        const boot = (await bootRes.json()) as LibraryBootResponse;
 
-        const itemResults = await Promise.all(
-          lists.map(async (list) => {
-            const itemsRes = await fetch(`/api/lists/${list.id}/items`, {
-              headers,
-            });
-            const itemsJson = itemsRes.ok
-              ? ((await itemsRes.json()) as { items: ListItem[] })
-              : { items: [] };
-            return {
-              id: list.id,
-              name: list.name,
-              titles: (itemsJson.items ?? []).map((it) =>
-                stubTitle(String(it.title_id), it.title_type),
-              ),
-            } satisfies ListSection;
-          }),
+        const lists = boot.lists ?? [];
+        const titlesById = boot.titles ?? {};
+        const stubSections: ListSection[] = lists.map((list) => ({
+          id: list.id,
+          name: list.name,
+          titles: (list.items ?? []).map((it) =>
+            stubTitle(String(it.title_id), it.title_type),
+          ),
+        }));
+
+        const nextSections = mergeHydratedTitles(
+          stubSections,
+          cached?.sections,
+          titlesById,
         );
-
-        let nextPrefs: LibraryPrefs = {
-          statusFilter: "all",
-          titleSort: "custom",
+        const nextPrefs: LibraryPrefs = {
+          statusFilter:
+            boot.prefs?.statusFilter === "watching" ||
+            boot.prefs?.statusFilter === "finished"
+              ? boot.prefs.statusFilter
+              : "all",
+          titleSort:
+            boot.prefs?.titleSort === "asc" || boot.prefs?.titleSort === "desc"
+              ? boot.prefs.titleSort
+              : "custom",
         };
-        if (prefsRes.ok) {
-          const p = await prefsRes.json();
-          nextPrefs = {
-            statusFilter:
-              p.statusFilter === "watching" || p.statusFilter === "finished"
-                ? p.statusFilter
-                : "all",
-            titleSort:
-              p.titleSort === "asc" || p.titleSort === "desc"
-                ? p.titleSort
-                : "custom",
-          };
-        }
-
-        const nextStatusMap: StatusMap = {};
-        if (statusRes.ok) {
-          const s = await statusRes.json();
-          const rows = (s.statuses ?? s.items ?? []) as Array<{
-            title_id: string;
-            status: WatchStatus;
-          }>;
-          if (Array.isArray(rows)) {
-            for (const row of rows) {
-              if (row.status === "watching" || row.status === "finished") {
-                nextStatusMap[row.title_id] = row.status;
-              }
-            }
-          } else if (s.statuses && typeof s.statuses === "object") {
-            Object.assign(nextStatusMap, s.statuses);
-          }
-        }
-
-        let nextProviders: string[] = [];
-        if (providersRes.ok) {
-          const p = await providersRes.json();
-          nextProviders = p.selectedIds ?? [];
-        }
-
-        let nextCountry = "MX";
-        if (profileRes.ok) {
-          const p = await profileRes.json();
-          if (p.country_code) nextCountry = p.country_code;
-        }
+        const nextStatusMap = parseStatusMap(boot.statuses);
+        const nextProviders = boot.selectedProviders ?? [];
+        const nextCountry = boot.country || "MX";
 
         if (cancelled) return;
 
-        // Keep already-hydrated titles from previous enrich/session when IDs match.
-        setSections((prev) => {
-          if (!prev) return itemResults;
-          const byId = new Map<string, UnifiedTitle>();
-          for (const section of prev) {
-            for (const title of section.titles) {
-              if (title.name || title.poster) byId.set(String(title.id), title);
-            }
-          }
-          return itemResults.map((section) => ({
-            ...section,
-            titles: section.titles.map(
-              (stub) => byId.get(String(stub.id)) ?? stub,
-            ),
-          }));
-        });
+        setSections(nextSections);
         setPrefs(nextPrefs);
         setStatusMap(nextStatusMap);
         setProviderIds(nextProviders);
         setCountry(nextCountry);
-
+        prefetchPosters(nextSections);
         writeLibraryCache(userId, {
-          sections: itemResults,
+          sections: nextSections,
           prefs: nextPrefs,
           statusMap: nextStatusMap,
           providerIds: nextProviders,
@@ -257,7 +284,7 @@ export function LibraryPage() {
   }
 
   const pendingTitleIds = sections.flatMap((s) =>
-    s.titles.filter((t) => !t.name && !t.poster).map((t) => String(t.id)),
+    s.titles.filter((t) => !isLibraryTitleHydrated(t)).map((t) => String(t.id)),
   );
 
   return (

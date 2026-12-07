@@ -24,12 +24,15 @@ export default function Image({
   className,
   style,
   sizes: _sizes,
-  priority: _priority,
+  priority,
   quality: _quality,
   placeholder: _placeholder,
   blurDataURL: _blur,
   unoptimized: _unopt,
   loader: _loader,
+  loading,
+  fetchPriority,
+  decoding,
   ...rest
 }: Props) {
   return (
@@ -39,6 +42,9 @@ export default function Image({
       width={fill ? undefined : width}
       height={fill ? undefined : height}
       className={className}
+      loading={loading ?? (priority ? "eager" : "lazy")}
+      decoding={decoding ?? "async"}
+      fetchPriority={fetchPriority ?? (priority ? "high" : undefined)}
       style={{
         ...(fill
           ? { position: "absolute", inset: 0, width: "100%", height: "100%" }

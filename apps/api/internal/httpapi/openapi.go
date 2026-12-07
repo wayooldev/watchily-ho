@@ -13,6 +13,7 @@ const openAPIDoc = `{
     "/api/lists/{listId}/items/reorder": {"post": {"summary": "Reorder items"}},
     "/api/profile": {"get": {"summary": "Get profile"}, "patch": {"summary": "Update profile"}},
     "/api/profile/providers": {"get": {"summary": "Providers"}, "put": {"summary": "Set providers"}},
+    "/api/library/boot": {"get": {"summary": "Library bootstrap (lists+cache titles)"}},
     "/api/library/prefs": {"get": {"summary": "Library prefs"}, "patch": {"summary": "Update prefs"}},
     "/api/likes": {"get": {"summary": "Likes"}, "put": {"summary": "Like"}, "delete": {"summary": "Unlike"}},
     "/api/watch-status": {"get": {"summary": "Statuses"}, "put": {"summary": "Set status"}},

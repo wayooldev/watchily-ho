@@ -434,6 +434,8 @@ export function TitleTile({
               }`}
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               unoptimized
+              loading="lazy"
+              decoding="async"
               onLoad={() => setPosterLoaded(true)}
               onError={() => setPosterLoaded(true)}
             />
