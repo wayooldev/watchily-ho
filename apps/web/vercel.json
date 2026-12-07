@@ -3,7 +3,7 @@
   "framework": null,
   "buildCommand": "bun run build",
   "outputDirectory": "dist",
-  "installCommand": "bun install",
+  "installCommand": "cd ../.. && bun install --frozen-lockfile",
   "headers": [
     {
       "source": "/sw.js",

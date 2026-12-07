@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "bun@1.4.5",
+  "workspaces": ["apps/web"],
   "scripts": {
     "dev": "bun run --cwd apps/web dev",
     "dev:web": "bun run --cwd apps/web dev",
@@ -11,18 +12,18 @@
     "build:api": "cd apps/api && go build -o bin/api ./cmd/api",
     "start": "bun run --cwd apps/web preview",
     "lint": "bun run --cwd apps/web lint",
-    "deploy": "vercel",
+    "deploy": "bunx vercel",
     "test:unit": "bun test --cwd apps/web",
     "test:unit:api": "go -C apps/api test ./...",
     "test:api": "go -C apps/api test ./...",
-    "test:e2e": "playwright test",
-    "test:e2e:auth": "playwright test --project=setup --project=setup-auth --project=chromium-authenticated",
-    "test:provision-e2e-user": "node scripts/provision-e2e-clerk-user.mjs",
+    "test:e2e": "bunx playwright test",
+    "test:e2e:auth": "bunx playwright test --project=setup --project=setup-auth --project=chromium-authenticated",
+    "test:provision-e2e-user": "bun scripts/provision-e2e-clerk-user.mjs",
     "prepare": "husky",
     "tv:package": "ares-package lg-tv-hosted",
     "tv:install": "ares-install com.watchily.web_1.0.1_all.ipk",
-    "tizen:package": "node scripts/tizen-package.mjs",
-    "tizen:install": "node scripts/tizen-install.mjs"
+    "tizen:package": "bun scripts/tizen-package.mjs",
+    "tizen:install": "bun scripts/tizen-install.mjs"
   },
   "lint-staged": {
     "apps/web/src/**/*.{ts,tsx}": [

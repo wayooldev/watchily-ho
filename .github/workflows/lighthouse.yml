@@ -6,15 +6,14 @@ on:
     branches: [main]
     paths:
       - "apps/web/**"
+      - "package.json"
+      - "bun.lock"
       - ".github/workflows/lighthouse.yml"
 
 jobs:
   lighthouse:
     name: Core Web Vitals (lab)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/web
     env:
       VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       VITE_CLERK_SIGN_IN_URL: /sign-in
@@ -35,10 +34,9 @@ jobs:
         run: bun run build
 
       - name: Start preview
-        run: bunx vite preview --host 127.0.0.1 --port 4173 &
+        run: bun run --cwd apps/web preview -- --host 127.0.0.1 --port 4173 &
 
       - name: Wait for Vite preview
-        working-directory: .
         run: |
           for i in $(seq 1 30); do
             curl -sf http://127.0.0.1:4173 > /dev/null && echo "Ready after ${i}s" && exit 0
@@ -47,7 +45,6 @@ jobs:
           echo "::error::Vite preview did not become ready in 30s" && exit 1
 
       - name: Lighthouse CI
-        working-directory: .
-        run: npx --yes @lhci/cli@0.14.x autorun
+        run: bunx --bun @lhci/cli@0.14.x autorun
         env:
           LHCI_BUILD_CONTEXT__CURRENT_HASH: ${{ github.sha }}

@@ -10,16 +10,13 @@ jobs:
   unit-web:
     name: Unit — apps/web (bun)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.5"
       - run: bun install --frozen-lockfile
-      - run: bun test
+      - run: bun test --cwd apps/web
 
   unit-api:
     name: Unit — apps/api (go)
@@ -56,11 +53,7 @@ jobs:
         with:
           bun-version: "1.4.5"
 
-      - name: Install root (Playwright + Clerk testing)
-        run: bun install --frozen-lockfile
-
-      - name: Install web app
-        working-directory: apps/web
+      - name: Install workspace (web + Playwright tooling)
         run: bun install --frozen-lockfile
 
       - name: Require Clerk secrets for auth e2e
@@ -74,7 +67,7 @@ jobs:
             exit 1
           fi
 
-      - run: npx playwright install --with-deps chromium
+      - run: bunx playwright install --with-deps chromium
 
       - name: Run Playwright (smoke + Clerk auth against Vite → Go API)
-        run: npm run test:e2e
+        run: bun run test:e2e

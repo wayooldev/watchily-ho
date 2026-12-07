@@ -39,7 +39,7 @@ Auth/clientes: [`docs/auth-and-clients.md`](docs/auth-and-clients.md). Cutover: 
 Igual que Passward / TravelPanda: dos terminales desde la raíz del repo.
 
 ```bash
-bun install
+bun install   # Bun workspaces: raíz + apps/web (un solo bun.lock)
 cp apps/web/.env.local.example apps/web/.env.local   # VITE_CLERK_*
 cp apps/api/.env.example apps/api/.env               # DATABASE_URL=…@db.wayool.com… + Clerk
 ```

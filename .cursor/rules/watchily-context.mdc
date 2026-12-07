@@ -22,7 +22,7 @@ alwaysApply: true
 - **URL producción**: https://watchily.wayool.com
 - Env frontend: `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_SIGN_IN_URL`, `VITE_CLERK_SIGN_UP_URL`, `VITE_SITE_URL` (sin `DATABASE_URL` / secrets).
 - Rewrite `/api/:path*` → `https://api.watchily.wayool.com/api/:path*`
-- Los deploys del proyecto usan `apps/web` (`bun run build` → `dist`).
+- Los deploys del proyecto usan `apps/web` (`bun run build` → `dist`). Install desde monorepo: `cd ../.. && bun install` (Bun workspaces; un `bun.lock` en raíz).
 - **Regla de deployment**: `.cursor/rules/deployment-verification.mdc` — build OK; tras push/`vercel deploy` confirmar ● Ready.
 
 ## GitHub
