@@ -16,6 +16,7 @@ jobs:
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       E2E_CLERK_USER_EMAIL: ${{ secrets.E2E_CLERK_USER_EMAIL }}
       E2E_CLERK_USER_PASSWORD: ${{ secrets.E2E_CLERK_USER_PASSWORD }}
+      E2E_CLERK_USER_ID: ${{ secrets.E2E_CLERK_USER_ID }}
       VITE_CLERK_SIGN_IN_URL: /sign-in
       VITE_CLERK_SIGN_UP_URL: /sign-up
       VITE_API_PROXY_TARGET: https://api.watchily.wayool.com
