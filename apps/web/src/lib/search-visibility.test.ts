@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 
 type MiniTitle = { id: string; sources?: Array<{ type: string }> };
 

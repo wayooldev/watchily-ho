@@ -85,4 +85,5 @@ Nunca pongas `DATABASE_URL`, `CLERK_SECRET_KEY` ni webhook secrets en Vercel fro
 - Web unit: `npm run test:unit`
 - Lighthouse CI against Vite preview (`.github/workflows/lighthouse.yml`)
 - CodeQL (`.github/workflows/codeql.yml`)
+- Ops (SLOs, health, uptime, k6): [`docs/OPS.md`](docs/OPS.md)
 

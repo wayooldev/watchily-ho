@@ -50,13 +50,17 @@ services:
       retries: 5
       start_period: 10s
 
-  # Same image; enable when worker cmd exists (task 3.7).
-  # watchily-worker:
-  #   image: watchily-api:local
-  #   command: ["/app/watchily-worker"]
-  #   env_file: [.env]
-  #   networks: [default, postgres_default]
-  #   depends_on:
-  #     watchily-redis:
-  #       condition: service_healthy
+  watchily-worker:
+    image: watchily-api:local
+    container_name: watchily-worker
+    restart: unless-stopped
+    command: ["/app/watchily-worker"]
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://watchily-redis:6379/0
+    networks: [default, postgres_default]
+    depends_on:
+      watchily-redis:
+        condition: service_healthy
 
