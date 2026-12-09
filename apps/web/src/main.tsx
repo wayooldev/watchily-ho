@@ -6,7 +6,9 @@ import "./i18n";
 import "./index.css";
 import App from "./App";
 import { installAuthFetchPatch } from "@/lib/auth-fetch";
+import { initSentry } from "@/instrument";
 
+initSentry();
 installAuthFetchPatch();
 
 const publishableKey = (

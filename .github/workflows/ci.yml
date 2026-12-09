@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  web:
+    name: Frontend (lint / typecheck / test / build)
+    runs-on: ubuntu-latest
+    env:
+      VITE_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
+      VITE_CLERK_SIGN_IN_URL: /sign-in
+      VITE_CLERK_SIGN_UP_URL: /sign-up
+      VITE_API_BASE_URL: http://127.0.0.1:8080
+      VITE_SITE_URL: http://127.0.0.1:5173
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun run --cwd apps/web lint
+
+      - name: Typecheck
+        run: bun run --cwd apps/web typecheck
+
+      - name: Unit tests
+        run: bun test --cwd apps/web
+
+      - name: Build
+        run: bun run --cwd apps/web build
+
+  api:
+    name: Go API (test + govulncheck)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          # Patched toolchain required for govulncheck stdlib CVEs (see go.mod toolchain).
+          go-version: "1.27.4"
+
+      - name: go test
+        run: go test ./...
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

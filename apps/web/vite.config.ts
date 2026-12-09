@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
@@ -10,9 +11,24 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, rootDir, "");
   const proxyTarget =
     env.VITE_API_PROXY_TARGET || "http://127.0.0.1:8080";
+  const sentryOrg = env.SENTRY_ORG;
+  const sentryProject = env.SENTRY_PROJECT;
+  const sentryAuthToken = env.SENTRY_AUTH_TOKEN;
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      ...(sentryAuthToken && sentryOrg && sentryProject
+        ? [
+            sentryVitePlugin({
+              org: sentryOrg,
+              project: sentryProject,
+              authToken: sentryAuthToken,
+            }),
+          ]
+        : []),
+    ],
     resolve: {
       alias: {
         "@": path.resolve(rootDir, "src"),
@@ -27,6 +43,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
+      sourcemap: Boolean(sentryAuthToken),
       rollupOptions: {
         input: {
           main: path.resolve(rootDir, "index.html"),

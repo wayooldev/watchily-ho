@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -16,6 +18,8 @@ import (
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/httpapi"
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/jobs"
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/migrate"
+	"github.com/mauricioabh/watchily-ho/apps/api/internal/observability"
+	"github.com/mauricioabh/watchily-ho/apps/api/internal/ratelimit"
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/redisx"
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/streaming"
 )
@@ -24,6 +28,18 @@ func main() {
 	cfg := config.Load()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	logger := slog.Default()
+	flushSentry, err := observability.InitSentry(
+		cfg.SentryDSN,
+		cfg.Environment,
+		strings.TrimSpace(os.Getenv("SENTRY_RELEASE")),
+		logger,
+	)
+	if err != nil {
+		log.Fatalf("sentry: %v", err)
+	}
+	defer flushSentry()
 
 	var opts httpapi.Options
 	stream := streaming.NewClientFromEnv()
@@ -57,6 +73,12 @@ func main() {
 		} else {
 			defer rdb.Close()
 			opts.Redis = rdb
+			opts.SearchLimiter = &ratelimit.Limiter{
+				RDB:    rdb,
+				Prefix: "watchily:rl:titles",
+				Limit:  60,
+				Window: time.Minute,
+			}
 			if val, err := redisx.RoundTripTTL(ctx, rdb, "watchily:smoke", "1", 10*time.Second); err == nil {
 				log.Printf("redis ok; smoke=%s", val)
 			}

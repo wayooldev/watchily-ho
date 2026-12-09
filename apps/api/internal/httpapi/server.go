@@ -10,40 +10,45 @@ import (
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/clerkapi"
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/config"
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/jobs"
+	"github.com/mauricioabh/watchily-ho/apps/api/internal/observability"
+	"github.com/mauricioabh/watchily-ho/apps/api/internal/ratelimit"
 	"github.com/mauricioabh/watchily-ho/apps/api/internal/streaming"
 	"github.com/redis/go-redis/v9"
 )
 
 type Server struct {
-	cfg       config.Config
-	mux       *http.ServeMux
-	pool      *pgxpool.Pool
-	rdb       *redis.Client
-	verifier  *auth.Verifier
-	streaming *streaming.Client
-	jobs      *jobs.Queue
-	clerk     *clerkapi.Client
+	cfg           config.Config
+	mux           *http.ServeMux
+	pool          *pgxpool.Pool
+	rdb           *redis.Client
+	verifier      *auth.Verifier
+	streaming     *streaming.Client
+	jobs          *jobs.Queue
+	clerk         *clerkapi.Client
+	searchLimiter *ratelimit.Limiter
 }
 
 type Options struct {
-	Pool      *pgxpool.Pool
-	Redis     *redis.Client
-	Verifier  *auth.Verifier
-	Streaming *streaming.Client
-	Jobs      *jobs.Queue
-	Clerk     *clerkapi.Client
+	Pool          *pgxpool.Pool
+	Redis         *redis.Client
+	Verifier      *auth.Verifier
+	Streaming     *streaming.Client
+	Jobs          *jobs.Queue
+	Clerk         *clerkapi.Client
+	SearchLimiter *ratelimit.Limiter
 }
 
 func NewServer(cfg config.Config, opts Options) *Server {
 	s := &Server{
-		cfg:       cfg,
-		mux:       http.NewServeMux(),
-		pool:      opts.Pool,
-		rdb:       opts.Redis,
-		verifier:  opts.Verifier,
-		streaming: opts.Streaming,
-		jobs:      opts.Jobs,
-		clerk:     opts.Clerk,
+		cfg:           cfg,
+		mux:           http.NewServeMux(),
+		pool:          opts.Pool,
+		rdb:           opts.Redis,
+		verifier:      opts.Verifier,
+		streaming:     opts.Streaming,
+		jobs:          opts.Jobs,
+		clerk:         opts.Clerk,
+		searchLimiter: opts.SearchLimiter,
 	}
 	if s.streaming == nil {
 		s.streaming = streaming.NewClientFromEnv()
@@ -53,7 +58,14 @@ func NewServer(cfg config.Config, opts Options) *Server {
 }
 
 func (s *Server) Handler() http.Handler {
-	return s.withCORS(s.mux)
+	return observability.HTTPMiddleware(s.withCORS(s.mux))
+}
+
+func (s *Server) wrapSearch(h http.Handler) http.Handler {
+	if s.searchLimiter == nil {
+		return h
+	}
+	return s.searchLimiter.Middleware(h)
 }
 
 func (s *Server) routes() {
@@ -90,8 +102,8 @@ func (s *Server) routes() {
 		s.mux.Handle("GET /api/lists/items", authz(http.HandlerFunc(s.handleListsItemsMembershipGet)))
 		s.mux.Handle("GET /api/watch-status", authz(http.HandlerFunc(s.handleWatchStatusGet)))
 		s.mux.Handle("PUT /api/watch-status", authz(http.HandlerFunc(s.handleWatchStatusPut)))
-		s.mux.Handle("GET /api/titles/search", authz(http.HandlerFunc(s.handleTitlesSearch)))
-		s.mux.Handle("GET /api/titles/popular", authz(http.HandlerFunc(s.handleTitlesPopular)))
+		s.mux.Handle("GET /api/titles/search", authz(s.wrapSearch(http.HandlerFunc(s.handleTitlesSearch))))
+		s.mux.Handle("GET /api/titles/popular", authz(s.wrapSearch(http.HandlerFunc(s.handleTitlesPopular))))
 		s.mux.Handle("GET /api/titles/{id}", authz(http.HandlerFunc(s.handleTitleGet)))
 		s.mux.Handle("GET /api/titles/{id}/sources", authz(http.HandlerFunc(s.handleTitleSources)))
 		s.mux.Handle("POST /api/library/titles/enrich", authz(http.HandlerFunc(s.handleLibraryEnrich)))

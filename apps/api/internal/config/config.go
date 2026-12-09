@@ -7,14 +7,15 @@ import (
 )
 
 type Config struct {
-	Addr            string
-	DatabaseURL     string
-	RedisURL        string
-	ClerkSecretKey  string
-	ClerkJWKSURL    string
-	CORSOrigins     []string
-	WebhookSecret   string
-	Environment     string
+	Addr           string
+	DatabaseURL    string
+	RedisURL       string
+	ClerkSecretKey string
+	ClerkJWKSURL   string
+	CORSOrigins    []string
+	WebhookSecret  string
+	Environment    string
+	SentryDSN      string
 }
 
 func Load() Config {
@@ -38,6 +39,7 @@ func Load() Config {
 		CORSOrigins:    origins,
 		WebhookSecret:  firstNonEmpty(os.Getenv("CLERK_WEBHOOK_SECRET"), os.Getenv("CLERK_WEBHOOK_SIGNING_SECRET")),
 		Environment:    getenv("APP_ENV", "development"),
+		SentryDSN:      strings.TrimSpace(firstNonEmpty(os.Getenv("SENTRY_DSN"), os.Getenv("GO_SENTRY_DSN"))),
 	}
 }
 
