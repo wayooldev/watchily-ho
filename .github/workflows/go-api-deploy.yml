@@ -1,0 +1,118 @@
+name: Go API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/go-api-deploy.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/go-api-deploy.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          # Patched toolchain required for govulncheck stdlib CVEs (see go.mod toolchain).
+          go-version: "1.27.4"
+          cache-dependency-path: apps/api/go.sum
+      - name: go test
+        run: go test ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  build-and-push:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name
+        id: meta
+        run: |
+          OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          TAG=${{ github.sha }}
+          IMAGE="ghcr.io/${OWNER}/watchily-api:${TAG}"
+          echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
+          echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
+      - name: Build and push
+        working-directory: apps/api
+        run: |
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          LATEST="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/watchily-api:latest"
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            docker tag "$IMAGE" "$LATEST"
+            docker push "$LATEST"
+          fi
+
+  deploy:
+    needs: build-and-push
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          IMAGE: ${{ needs.build-and-push.outputs.image }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SSH_KEY:-}" ] || [ -z "${VPS_HOST:-}" ] || [ -z "${VPS_USER:-}" ]; then
+            echo "Missing VPS_* secrets — skip deploy (image still published to GHCR)."
+            exit 0
+          fi
+          install -m 600 /dev/null key
+          printf '%s\n' "$SSH_KEY" > key
+          LOCAL_TAG=watchily-api:local
+          HEALTH_URL="https://api.watchily.wayool.com/healthz"
+          READY_URL="https://api.watchily.wayool.com/ready"
+          # Private GHCR: pull on runner (GITHUB_TOKEN), stream to VPS — no long-lived registry creds on host.
+          docker pull "$IMAGE"
+          docker tag "$IMAGE" "$LOCAL_TAG"
+          docker save "$LOCAL_TAG" | gzip | ssh -i key -o StrictHostKeyChecking=accept-new "${VPS_USER}@${VPS_HOST}" "gunzip | docker load"
+          ssh -i key -o StrictHostKeyChecking=accept-new "${VPS_USER}@${VPS_HOST}" bash -s <<'EOF'
+          set -euo pipefail
+          cd /opt/watchily
+          docker compose up -d --no-build watchily-api watchily-worker watchily-redis
+          EOF
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            code=$(curl -fsS -o /dev/null -w '%{http_code}' "$HEALTH_URL" || true)
+            ready=$(curl -fsS -o /dev/null -w '%{http_code}' "$READY_URL" || true)
+            if [ "$code" = "200" ] && [ "$ready" = "200" ]; then
+              echo "Health/ready gate OK"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Health/ready gate failed"
+          exit 1
