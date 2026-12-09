@@ -19,10 +19,13 @@ test.describe("Clerk session (authenticated)", () => {
     const profileRes = await request.get("/api/profile", { headers });
     expect(profileRes.status()).toBe(200);
     const profile = await profileRes.json();
-    expect(profile).toMatchObject({
-      id: process.env.E2E_CLERK_USER_ID,
-      email: process.env.E2E_CLERK_USER_EMAIL,
-    });
+    expect(profile.email).toBe(process.env.E2E_CLERK_USER_EMAIL);
+    // E2E_CLERK_USER_ID is optional in CI secrets; assert shape when present.
+    expect(typeof profile.id).toBe("string");
+    expect(String(profile.id)).toMatch(/^user_/);
+    if (process.env.E2E_CLERK_USER_ID) {
+      expect(profile.id).toBe(process.env.E2E_CLERK_USER_ID);
+    }
     expect(String(profile.display_name || "")).toMatch(/e2e/i);
 
     const listsRes = await request.get("/api/lists", { headers });
