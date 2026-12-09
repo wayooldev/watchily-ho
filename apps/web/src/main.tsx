@@ -6,9 +6,11 @@ import "./i18n";
 import "./index.css";
 import App from "./App";
 import { installAuthFetchPatch } from "@/lib/auth-fetch";
+import { initPostHog } from "@/lib/posthog";
 import { initSentry } from "@/instrument";
 
 initSentry();
+initPostHog();
 installAuthFetchPatch();
 
 const publishableKey = (

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import i18n from "./index";
 
 describe("i18n next-intl-style interpolation", () => {

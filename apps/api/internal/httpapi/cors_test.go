@@ -20,9 +20,11 @@ func TestCORSAllowsAuthorizationOnAllowlistedOrigin(t *testing.T) {
 	if rec.Header().Get("Access-Control-Allow-Origin") != "https://watchily.wayool.com" {
 		t.Fatalf("allow-origin = %q", rec.Header().Get("Access-Control-Allow-Origin"))
 	}
-	allowed := rec.Header().Get("Access-Control-Allow-Headers")
-	if !strings.Contains(strings.ToLower(allowed), "authorization") {
-		t.Fatalf("allow-headers missing Authorization: %q", allowed)
+	allowed := strings.ToLower(rec.Header().Get("Access-Control-Allow-Headers"))
+	for _, want := range []string{"authorization", "sentry-trace", "baggage"} {
+		if !strings.Contains(allowed, want) {
+			t.Fatalf("allow-headers missing %s: %q", want, rec.Header().Get("Access-Control-Allow-Headers"))
+		}
 	}
 }
 

@@ -39,3 +39,17 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  watchily-worker:
+    image: watchily-api:local
+    container_name: watchily-worker
+    restart: unless-stopped
+    command: ["/app/watchily-worker"]
+    depends_on:
+      watchily-redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://watchily-redis:6379/0
+    networks: [default, postgres_default]
