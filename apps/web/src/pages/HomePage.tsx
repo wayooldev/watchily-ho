@@ -37,6 +37,7 @@ export function HomePage() {
                 <SignIn
                   routing="hash"
                   signUpUrl="/sign-up"
+                  forceRedirectUrl="/library"
                   fallbackRedirectUrl="/library"
                 />
               </div>

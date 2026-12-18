@@ -9,7 +9,11 @@ import type {
   WatchStatus,
 } from "@/types/library";
 import type { UnifiedTitle } from "@/types/streaming";
-import { isLibraryTitleHydrated } from "@/lib/streaming/hydrate";
+import {
+  isLibraryTitleHydrated,
+  needsLibraryEnrich,
+  usablePosterUrl,
+} from "@/lib/streaming/hydrate";
 
 type BootListItem = {
   id: string;
@@ -138,8 +142,8 @@ function prefetchPosters(sections: ListSection[], limit = 16) {
   let count = 0;
   for (const section of sections) {
     for (const title of section.titles) {
-      const url = title.poster;
-      if (!url?.startsWith("http")) continue;
+      const url = usablePosterUrl(title.poster);
+      if (!url) continue;
       const img = new window.Image();
       img.decoding = "async";
       img.src = url;
@@ -284,7 +288,7 @@ export function LibraryPage() {
   }
 
   const pendingTitleIds = sections.flatMap((s) =>
-    s.titles.filter((t) => !isLibraryTitleHydrated(t)).map((t) => String(t.id)),
+    s.titles.filter((t) => needsLibraryEnrich(t)).map((t) => String(t.id)),
   );
 
   return (

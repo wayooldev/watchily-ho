@@ -63,8 +63,8 @@ import { toast } from "sonner";
 import { TitleTile } from "@/components/title-tile";
 import { ProviderFilterBar } from "@/components/provider-filter-bar";
 import { useProviderFilter } from "@/hooks/use-provider-filter";
-import { filterTitlesByUserProviders } from "@/lib/streaming/providers";
-import { isLibraryTitleHydrated } from "@/lib/streaming/hydrate";
+import { applyLibraryProviderFilter } from "@/lib/streaming/providers";
+import { needsLibraryEnrich } from "@/lib/streaming/hydrate";
 import type {
   LibraryPrefs,
   ListSection,
@@ -363,7 +363,7 @@ function SortableListSection({
                 <EnrichOnVisible
                   key={title.id}
                   titleId={String(title.id)}
-                  enabled={!isLibraryTitleHydrated(title)}
+                  enabled={needsLibraryEnrich(title)}
                   onVisible={onRequestEnrich}
                 >
                   <TitleTile
@@ -433,7 +433,7 @@ function SortableTitlesGrid({
             <EnrichOnVisible
               key={title.id}
               titleId={String(title.id)}
-              enabled={!isLibraryTitleHydrated(title)}
+              enabled={needsLibraryEnrich(title)}
               onVisible={onRequestEnrich}
             >
               <SortableTitleTile
@@ -742,7 +742,7 @@ export function LibraryContent({
       ...new Set(
         initialSections.flatMap((section) =>
           section.titles
-            .filter((t) => !isLibraryTitleHydrated(t))
+            .filter((t) => needsLibraryEnrich(t))
             .map((t) => String(t.id)),
         ),
       ),
@@ -839,14 +839,8 @@ export function LibraryContent({
   const providerFilteredSections = useMemo(() => {
     return sections.map((s) => ({
       ...s,
-      titles:
-        activeIds.length === 0
-          ? []
-          : s.titles.flatMap((title) => {
-              // Pending enrich: keep visible until sources are known
-              if (title.sources === undefined) return [title];
-              return filterTitlesByUserProviders([title], activeIds);
-            }),
+      // Membership wins: never hide a saved title because enrich/providers mismatch.
+      titles: applyLibraryProviderFilter(s.titles, activeIds),
     }));
   }, [sections, activeIds]);
 

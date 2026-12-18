@@ -6,6 +6,13 @@ import type {
 import { env } from "@/env";
 import * as watchmode from "./watchmode";
 import * as streamingAvailability from "./streaming-availability";
+import {
+  isLibraryTitleHydrated,
+  needsLibraryEnrich,
+  usablePosterUrl,
+} from "@/lib/streaming/hydrate";
+
+export { isLibraryTitleHydrated, needsLibraryEnrich, usablePosterUrl };
 
 /** DB + enrich freshness window for availability payloads (quota protection). */
 export const AVAILABILITY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -68,11 +75,6 @@ export function isCachedAvailabilityUsable(
     isLibraryTitleHydrated(title) &&
     isAvailabilityPayloadRegionCorrect(title, country)
   );
-}
-
-/** True when library/tile can show real content (not a stub skeleton). */
-export function isLibraryTitleHydrated(title: UnifiedTitle): boolean {
-  return Boolean(title.name?.trim() || title.poster?.startsWith("http"));
 }
 
 function mapWatchmodeDetailsToUnified(
@@ -287,7 +289,7 @@ export async function getPopularTitlesPaged(options?: {
     }));
 
     if (!options?.enrich || basic.length === 0) {
-      const titles = basic.filter((t) => t.poster?.startsWith("http"));
+      const titles = basic.filter((t) => usablePosterUrl(t.poster));
       return {
         titles,
         page: list.page,
@@ -313,7 +315,7 @@ export async function getPopularTitlesPaged(options?: {
     });
 
     const titles = [...enrichedTitles, ...rest].filter((t) =>
-      t.poster?.startsWith("http"),
+      Boolean(usablePosterUrl(t.poster)),
     );
     return {
       titles,

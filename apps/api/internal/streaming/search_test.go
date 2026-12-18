@@ -43,6 +43,19 @@ func TestMapSAShowToTitle(t *testing.T) {
 	}
 }
 
+func TestSaPosterURL_ImageSetAndProtocolRelative(t *testing.T) {
+	got := saPosterURL(saShow{
+		ImageSet: map[string]any{
+			"verticalPoster": map[string]any{
+				"w240": "//cdn.example.com/p.jpg",
+			},
+		},
+	})
+	if got != "https://cdn.example.com/p.jpg" {
+		t.Fatalf("expected normalized https poster, got %q", got)
+	}
+}
+
 func TestFilterTitlesByType(t *testing.T) {
 	in := []Title{
 		{ID: "1", Type: "movie"},
