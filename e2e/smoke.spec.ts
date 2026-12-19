@@ -33,7 +33,7 @@ test("search page exposes a search form", async ({ page }) => {
   await expect(page.getByRole("search")).toBeVisible({
     timeout: PAGE_TIMEOUT,
   });
-  await expect(page.getByRole("textbox").first()).toBeVisible({
+  await expect(page.getByRole("searchbox").first()).toBeVisible({
     timeout: PAGE_TIMEOUT,
   });
 });

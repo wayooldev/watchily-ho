@@ -25,7 +25,7 @@ export function bearerHeaders(token = readBearerToken()): Record<string, string>
 /** Refresh short-lived Clerk session JWT for API request tests. */
 export async function refreshBearerToken(page: Page): Promise<string> {
   await setupClerkTestingToken({ page });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/library", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.Clerk?.session), null, {
     timeout: 30_000,
   });

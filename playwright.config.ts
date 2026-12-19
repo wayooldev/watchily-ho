@@ -61,6 +61,7 @@ export default defineConfig({
         /global\.setup\.ts/,
         /auth\.setup\.ts/,
         /auth\.authenticated\.spec\.ts/,
+        /library-search\.authenticated\.spec\.ts/,
         /observability\.spec\.ts/,
       ],
       dependencies: ["setup"],
