@@ -13,7 +13,7 @@
     "start": "bun run --cwd apps/web preview",
     "lint": "bun run --cwd apps/web lint",
     "deploy": "bunx vercel",
-    "test:unit": "bun test --cwd apps/web",
+    "test:unit": "bun run --cwd apps/web test",
     "test:unit:api": "go -C apps/api test ./...",
     "test:api": "go -C apps/api test ./...",
     "test:e2e": "bunx playwright test",

@@ -33,7 +33,7 @@ jobs:
         run: bun run --cwd apps/web typecheck
 
       - name: Unit tests
-        run: bun test --cwd apps/web
+        run: bun run --cwd apps/web test
 
       - name: Build
         run: bun run --cwd apps/web build
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           # Patched toolchain required for govulncheck stdlib CVEs (see go.mod toolchain).
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
       - name: go test
         run: go test ./...
