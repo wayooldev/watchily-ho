@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useProviderFilter } from "@/hooks/use-provider-filter";
 import { useBatchedInteractionState } from "@/hooks/use-batched-interaction-state";
 import { useAuthScope } from "@/components/app-providers";
-import { filterTitlesByUserProviders } from "@/lib/streaming/providers";
+import { applyLibraryProviderFilter } from "@/lib/streaming/providers";
 import type { StatusMap, WatchStatus } from "@/types/library";
 import type { UnifiedTitle } from "@/types/streaming";
 
@@ -63,14 +63,10 @@ export function ListTitlesContent({
     [],
   );
 
-  const visible = useMemo(() => {
-    if (activeIds.length === 0) return [];
-    return titles.flatMap((title) => {
-      // Keep stubs visible until enrich fills sources
-      if (title.sources === undefined) return [title];
-      return filterTitlesByUserProviders([title], activeIds);
-    });
-  }, [titles, activeIds]);
+  const visible = useMemo(
+    () => applyLibraryProviderFilter(titles, activeIds),
+    [titles, activeIds],
+  );
 
   return (
     <>

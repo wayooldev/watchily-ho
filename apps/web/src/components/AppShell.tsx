@@ -29,7 +29,11 @@ export function AppShell() {
           !isLoaded ? null : isSignedIn ? (
             <UserButton />
           ) : (
-            <SignInButton mode="modal">
+            <SignInButton
+              mode="modal"
+              forceRedirectUrl="/library"
+              fallbackRedirectUrl="/library"
+            >
               <button
                 type="button"
                 className="rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground"

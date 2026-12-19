@@ -140,6 +140,8 @@ export function sourceMatchesProvider(
  * - Titles with no matching subscription source are removed entirely
  *
  * If the user has no providers configured, returns all titles unchanged.
+ * Use for discovery (search/popular). For My Library / user lists, use
+ * {@link applyLibraryProviderFilter} so membership titles never vanish.
  */
 export function filterTitlesByUserProviders(
   titles: UnifiedTitle[],
@@ -161,4 +163,27 @@ export function filterTitlesByUserProviders(
       return { ...title, sources: matchingSubs };
     })
     .filter(Boolean) as UnifiedTitle[];
+}
+
+/**
+ * Library / list membership filter: never drop a title the user already saved.
+ * When active platforms match subscription sources, trim badges to those.
+ * Otherwise keep the title (and its sources) so enrich cannot make tiles vanish.
+ */
+export function applyLibraryProviderFilter(
+  titles: UnifiedTitle[],
+  activeProviderIds: string[],
+): UnifiedTitle[] {
+  if (activeProviderIds.length === 0) return titles;
+
+  return titles.map((title) => {
+    if (title.sources === undefined) return title;
+    if (!title.sources.length) return title;
+
+    const matchingSubs = title.sources.filter(
+      (s) => s.type === "sub" && sourceMatchesProvider(s, activeProviderIds),
+    );
+    if (matchingSubs.length === 0) return title;
+    return { ...title, sources: matchingSubs };
+  });
 }

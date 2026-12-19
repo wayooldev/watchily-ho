@@ -9,7 +9,7 @@ import { ProviderFilterBar } from "@/components/provider-filter-bar";
 import { useProviderFilter } from "@/hooks/use-provider-filter";
 import { useBatchedInteractionState } from "@/hooks/use-batched-interaction-state";
 import { useAuthScope } from "@/components/app-providers";
-import { filterTitlesByUserProviders } from "@/lib/streaming/providers";
+import { applyLibraryProviderFilter } from "@/lib/streaming/providers";
 import type { ListSection } from "@/types/library";
 
 interface Props {
@@ -24,13 +24,10 @@ export function AllTitlesContent({ sections, userProviderIds }: Props) {
     useProviderFilter(userProviderIds);
 
   const providerFilteredSections = useMemo(() => {
-    if (activeIds.length === 0) {
-      return sections.map((s) => ({ ...s, titles: [] as typeof s.titles }));
-    }
     return sections
       .map((s) => ({
         ...s,
-        titles: filterTitlesByUserProviders(s.titles, activeIds),
+        titles: applyLibraryProviderFilter(s.titles, activeIds),
       }))
       .filter((s) => s.titles.length > 0);
   }, [sections, activeIds]);

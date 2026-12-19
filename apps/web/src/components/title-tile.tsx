@@ -22,6 +22,7 @@ import { SiAppletv, SiCrunchyroll, SiParamountplus } from "react-icons/si";
 import { PrimeVideoIcon } from "@/components/icons/prime-video";
 import type { UnifiedTitle } from "@/types/streaming";
 import type { WatchStatus } from "@/types/library";
+import { usablePosterUrl } from "@/lib/streaming/hydrate";
 import { WatchStatusControls } from "@/components/watch-status-controls";
 import { dedupeSubscriptionSourcesByBrand } from "@/lib/streaming/providers";
 import { cn } from "@/lib/utils";
@@ -369,7 +370,7 @@ export function TitleTile({
   const { reduceMotion } = useTvMode();
   const [posterLoaded, setPosterLoaded] = useState(false);
   const pending = title.sources === undefined && !title.poster && !title.name;
-  const posterUrl = title.poster?.startsWith("http") ? title.poster : undefined;
+  const posterUrl = usablePosterUrl(title.poster);
   useEffect(() => {
     setPosterLoaded(false);
   }, [posterUrl]);

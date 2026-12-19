@@ -3,7 +3,7 @@
   "short_name": "Watchily",
   "description": "Encuentra dónde ver películas y series en streaming según tus plataformas.",
   "id": "/",
-  "start_url": "/popular",
+  "start_url": "/library",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
@@ -40,21 +40,15 @@
   ],
   "shortcuts": [
     {
-      "name": "Populares",
-      "short_name": "Populares",
-      "url": "/popular",
+      "name": "Mi biblioteca",
+      "short_name": "Biblioteca",
+      "url": "/library",
       "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }]
     },
     {
       "name": "Buscar",
       "short_name": "Buscar",
       "url": "/search",
-      "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "Mi biblioteca",
-      "short_name": "Biblioteca",
-      "url": "/library",
       "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }]
     }
   ]

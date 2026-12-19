@@ -193,26 +193,48 @@ func mapSAShowToTitle(show saShow, idx int) Title {
 
 func saPosterURL(show saShow) string {
 	if show.PosterURLs != nil {
-		if s, ok := show.PosterURLs["original"].(string); ok && s != "" {
-			return s
+		for _, key := range []string{"original", "500", "300", "100"} {
+			if s, ok := show.PosterURLs[key].(string); ok && strings.TrimSpace(s) != "" {
+				return normalizePosterURL(s)
+			}
 		}
-		if s, ok := show.PosterURLs["500"].(string); ok && s != "" {
-			return s
+		for _, v := range show.PosterURLs {
+			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+				return normalizePosterURL(s)
+			}
 		}
 	}
 	if show.ImageSet != nil {
-		if vp, ok := show.ImageSet["verticalPoster"].(map[string]any); ok {
-			for _, k := range []string{"w720", "w600", "w360"} {
-				if s, ok := vp[k].(string); ok && s != "" {
-					return s
+		for _, nestKey := range []string{"verticalPoster", "horizontalPoster", "verticalBackdrop", "horizontalBackdrop"} {
+			if nested, ok := show.ImageSet[nestKey].(map[string]any); ok {
+				for _, k := range []string{"w720", "w600", "w480", "w360", "w240"} {
+					if s, ok := nested[k].(string); ok && strings.TrimSpace(s) != "" {
+						return normalizePosterURL(s)
+					}
+				}
+				for _, v := range nested {
+					if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+						return normalizePosterURL(s)
+					}
 				}
 			}
 		}
-		if s, ok := show.ImageSet["poster"].(string); ok && s != "" {
-			return s
+		if s, ok := show.ImageSet["poster"].(string); ok && strings.TrimSpace(s) != "" {
+			return normalizePosterURL(s)
 		}
 	}
 	return ""
+}
+
+func normalizePosterURL(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if strings.HasPrefix(s, "//") {
+		return "https:" + s
+	}
+	return s
 }
 
 func min(a, b int) int {

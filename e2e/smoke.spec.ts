@@ -33,9 +33,25 @@ test("search page exposes a search form", async ({ page }) => {
   await expect(page.getByRole("search")).toBeVisible({
     timeout: PAGE_TIMEOUT,
   });
-  await expect(page.getByRole("textbox").first()).toBeVisible({
+  await expect(page.getByRole("searchbox").first()).toBeVisible({
     timeout: PAGE_TIMEOUT,
   });
+});
+
+test("legacy /popular redirects to /search", async ({ page }) => {
+  await page.goto("/popular", { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveURL(/\/search\/?$/, { timeout: PAGE_TIMEOUT });
+  await expect(page.getByRole("search")).toBeVisible({
+    timeout: PAGE_TIMEOUT,
+  });
+});
+
+test("PWA manifest starts at My Library", async ({ request }) => {
+  const res = await request.get("/manifest.webmanifest");
+  expect(res.status()).toBe(200);
+  const body = await res.json();
+  expect(body.start_url).toBe("/library");
+  expect(JSON.stringify(body.shortcuts ?? [])).not.toMatch(/\/popular/);
 });
 
 test("protected API returns 401 when signed out", async ({ request }) => {

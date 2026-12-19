@@ -11,6 +11,7 @@ import {
   displayProviderName,
 } from "@/lib/streaming/providers";
 import type { StreamingSource, UnifiedTitle } from "@/types/streaming";
+import { usablePosterUrl } from "@/lib/streaming/hydrate";
 import { TbBrandDisney, TbBrandHbo, TbBrandNetflix } from "react-icons/tb";
 import { SiAppletv, SiCrunchyroll, SiParamountplus } from "react-icons/si";
 import { PrimeVideoIcon } from "@/components/icons/prime-video";
@@ -198,7 +199,7 @@ export function TitlePage() {
     );
   }
 
-  const posterUrl = title.poster?.startsWith("http") ? title.poster : undefined;
+  const posterUrl = usablePosterUrl(title.poster);
   const labels = {
     included: t("common.included", { defaultValue: "Included" }),
     rent: t("common.rent", { defaultValue: "Rent" }),

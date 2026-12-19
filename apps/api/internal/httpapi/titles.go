@@ -123,7 +123,7 @@ func normalizeDetails(raw map[string]any, fallbackID string) map[string]any {
 	}
 
 	name := firstNonEmptyString(raw["name"], raw["title"], raw["original_title"], raw["originalName"])
-	poster := firstNonEmptyString(
+	poster := normalizePosterURL(firstNonEmptyString(
 		raw["poster"],
 		raw["posterLarge"],
 		raw["posterMedium"],
@@ -132,7 +132,7 @@ func normalizeDetails(raw map[string]any, fallbackID string) map[string]any {
 		raw["image_url"],
 		raw["image"],
 		raw["backdrop"],
-	)
+	))
 
 	out := map[string]any{
 		"id":   id,
@@ -336,7 +336,19 @@ func (s *Server) handleTitleSources(w http.ResponseWriter, r *http.Request) {
 func isHydratedTitle(title map[string]any) bool {
 	name, _ := title["name"].(string)
 	poster, _ := title["poster"].(string)
+	poster = normalizePosterURL(poster)
 	return strings.TrimSpace(name) != "" || strings.HasPrefix(poster, "http")
+}
+
+func normalizePosterURL(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if strings.HasPrefix(s, "//") {
+		return "https:" + s
+	}
+	return s
 }
 
 func (s *Server) readAvailabilityCache(ctx context.Context, ids []string, country string) map[string]map[string]any {

@@ -2,6 +2,7 @@ import { setupClerkTestingToken } from "@clerk/testing/playwright";
 import { expect, test } from "@playwright/test";
 import {
   SEED_LIST_NAME,
+  SEED_TITLE_ID,
   bearerHeaders,
   ensureSeedLibrary,
   refreshBearerToken,
@@ -150,5 +151,111 @@ test.describe("Library + Search (authenticated)", () => {
       Boolean(String(hydrated.name || "").trim()) ||
         String(hydrated.poster || "").startsWith("http"),
     ).toBe(true);
+  });
+
+  test("popular URL redirects to search for signed-in users", async ({
+    page,
+  }) => {
+    await setupClerkTestingToken({ page });
+    await page.goto("/popular", { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/search\/?$/, { timeout: 30_000 });
+    await expect(page.getByRole("search")).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("library boot returns poster for enriched seed title", async ({
+    page,
+    request,
+  }) => {
+    const token = await refreshBearerToken(page);
+    const headers = bearerHeaders(token);
+    await ensureSeedLibrary(request, headers);
+
+    await request.post(`${API_BASE}/api/library/titles/enrich`, {
+      headers,
+      data: { ids: [SEED_TITLE_ID], country: "MX" },
+    });
+
+    const boot = await request.get(`${API_BASE}/api/library/boot`, {
+      headers,
+    });
+    expect(boot.status()).toBe(200);
+    const body = (await boot.json()) as {
+      titles?: Record<string, { poster?: string; name?: string }>;
+    };
+    const seeded = body.titles?.[SEED_TITLE_ID];
+    expect(seeded, "boot titles should include seed id").toBeTruthy();
+    const poster = String(seeded?.poster || "");
+    expect(
+      /^https?:\/\//.test(poster) || poster.startsWith("//"),
+      `expected boot poster for ${SEED_TITLE_ID}, got ${poster || "(empty)"}`,
+    ).toBe(true);
+  });
+
+  test("library keeps seed tile visible after enrich", async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    const token = await refreshBearerToken(page);
+    const headers = bearerHeaders(token);
+    await ensureSeedLibrary(request, headers);
+
+    await request.post(`${API_BASE}/api/library/titles/enrich`, {
+      headers,
+      data: { ids: [SEED_TITLE_ID], country: "MX" },
+    });
+
+    await setupClerkTestingToken({ page });
+    await page.goto("/library", { waitUntil: "domcontentloaded" });
+    await expect(
+      page.getByRole("heading", { name: /my library|mi biblioteca/i }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(SEED_LIST_NAME)).toBeVisible({
+      timeout: 30_000,
+    });
+
+    const tile = page.locator(`a[href="/title/${SEED_TITLE_ID}"]`).first();
+    await expect(tile).toBeVisible({ timeout: 60_000 });
+  });
+
+  test("title detail paints poster after enrich", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    const token = await refreshBearerToken(page);
+    const headers = bearerHeaders(token);
+    await ensureSeedLibrary(request, headers);
+
+    const enrich = await request.post(`${API_BASE}/api/library/titles/enrich`, {
+      headers,
+      data: { ids: [SEED_TITLE_ID], country: "MX" },
+    });
+    expect(enrich.status()).toBe(200);
+    const enrichBody = (await enrich.json()) as {
+      titles: Array<{ poster?: string; name?: string }>;
+    };
+    const posterUrl = String(enrichBody.titles?.[0]?.poster || "");
+    test.skip(
+      !/^https?:\/\//.test(posterUrl) && !posterUrl.startsWith("//"),
+      "upstream enrich returned no poster URL for seed title",
+    );
+
+    await setupClerkTestingToken({ page });
+    // Detail page is not provider-filtered (library tiles can hide after enrich
+    // when sources do not match the active platform chips).
+    await page.goto(`/title/${SEED_TITLE_ID}`, {
+      waitUntil: "domcontentloaded",
+    });
+
+    const titleName = String(enrichBody.titles?.[0]?.name || "").trim();
+    const poster = titleName
+      ? page.getByRole("img", { name: titleName })
+      : page.locator("main img[src^='http']").first();
+    await expect(poster).toBeVisible({ timeout: 60_000 });
+    const src = await poster.getAttribute("src");
+    expect(src).toMatch(/^https?:\/\//);
+
+    await page.screenshot({
+      path: "qa-screenshots/e2e-title-poster.png",
+      fullPage: true,
+    });
   });
 });

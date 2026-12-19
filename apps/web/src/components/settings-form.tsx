@@ -148,14 +148,14 @@ export function SettingsForm({
       });
       toast.success(t("savedToast"));
       if (redirectOnSave) {
-        // Onboarding: ir a popular (primera vez configurando)
-        router.push(localizedPath("/popular", locale));
+        // Onboarding: My Library is authenticated home
+        router.push(localizedPath("/library", locale));
       } else {
         // Ya configurado: volver a la página anterior
         if (window.history.length > 1) {
           router.back();
         } else {
-          router.push(localizedPath("/popular", locale));
+          router.push(localizedPath("/library", locale));
         }
       }
     } catch (error) {
@@ -267,7 +267,7 @@ export function SettingsForm({
         <Button
           variant="outline"
           onClick={() =>
-            window.history.length > 1 ? router.back() : router.push("/popular")
+            window.history.length > 1 ? router.back() : router.push("/library")
           }
         >
           {t("cancel")}
