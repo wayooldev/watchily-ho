@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
 import { useAuth } from "@clerk/react";
 import { useTranslation } from "react-i18next";
 import { LibraryContent } from "@/components/library-content";
@@ -254,11 +255,7 @@ export function LibraryPage() {
   }
 
   if (!isSignedIn) {
-    return (
-      <main className="container mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <p className="text-muted-foreground">{t("common.signIn")}</p>
-      </main>
-    );
+    return <Navigate to="/" replace />;
   }
 
   if (!sections) {

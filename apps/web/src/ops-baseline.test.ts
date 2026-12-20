@@ -125,3 +125,18 @@ describe("k6 smoke guard", () => {
     expect(readRepo("scripts/k6/guard.js")).toContain("ALLOW_PROD_SMOKE");
   });
 });
+
+describe("PWA unsigned launch", () => {
+  test("manifest start_url is the landing", () => {
+    const manifest = JSON.parse(
+      readRepo("apps/web/public/manifest.webmanifest"),
+    ) as { start_url: string };
+    expect(manifest.start_url).toBe("/");
+  });
+
+  test("signed-out library redirects to the landing", () => {
+    expect(readRepo("apps/web/src/pages/LibraryPage.tsx")).toContain(
+      '<Navigate to="/" replace />',
+    );
+  });
+});
