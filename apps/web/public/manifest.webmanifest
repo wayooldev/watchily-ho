@@ -3,7 +3,7 @@
   "short_name": "Watchily",
   "description": "Encuentra dónde ver películas y series en streaming según tus plataformas.",
   "id": "/",
-  "start_url": "/library",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

@@ -45,7 +45,7 @@ The Search page SHALL show an infinite popular titles grid when the query is emp
 - **THEN** no primary navigation or post-auth redirect sends them to a dedicated Popular page other than Search’s empty state
 
 ### Requirement: Post-auth entry points open My Library
-After sign-in, sign-up, Clerk modal completion, settings onboarding save, and PWA launch, the product MUST land the user on `/library` (not `/popular` or a standalone Inicio page). Discovery of popular titles remains on `/search` with an empty query.
+After sign-in, sign-up, Clerk modal completion, and settings onboarding save, the product MUST land the user on `/library` (not `/popular` or a standalone Inicio page). Discovery of popular titles remains on `/search` with an empty query. An unauthenticated PWA launch or visit to `/library` MUST show the marketing/login home.
 
 #### Scenario: Sign-in completes
 - **WHEN** a user finishes Clerk sign-in from `/sign-in`, `/sign-up`, the home embed, or a SignInButton modal
@@ -55,9 +55,13 @@ After sign-in, sign-up, Clerk modal completion, settings onboarding save, and PW
 - **WHEN** a signed-in user with no providers saves settings for the first time
 - **THEN** they are navigated to `/library`
 
-#### Scenario: Installed PWA opens
-- **WHEN** a user opens the installed web app via the PWA start URL
-- **THEN** the start URL is `/library` (or an equivalent that resolves to My Library for authenticated sessions)
+#### Scenario: Installed PWA opens signed in
+- **WHEN** an authenticated user opens the installed web app via the PWA start URL
+- **THEN** they land on My Library (`/library`, or `/` which redirects there)
+
+#### Scenario: Installed PWA opens signed out
+- **WHEN** an unauthenticated user opens the installed web app or navigates to `/library`
+- **THEN** they see the marketing/login home with the landing headline and sign-in form
 
 ### Requirement: Library membership titles stay visible after enrich
 Titles the user has saved in My Library or a list MUST remain visible after metadata/source enrichment completes. Platform chips MAY trim which provider badges are emphasized, but MUST NOT remove a membership title solely because its sources do not match the active platform filter.

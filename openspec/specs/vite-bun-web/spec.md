@@ -33,12 +33,12 @@ Production frontend hosting MUST NOT execute Next.js App Router, RSC data loader
 - **WHEN** the Vercel production deployment for the web app is inspected
 - **THEN** it is a Vite/Bun static (or SPA) build, not a Next.js server deployment
 
-### Requirement: PWA start URL is My Library
-The installable web app manifest MUST set `start_url` to `/library`. Manifest shortcuts MAY keep Search and Library; they MUST NOT designate Popular as the primary launch destination.
+### Requirement: PWA start URL is the landing
+The installable web app manifest MUST set `start_url` to `/`. Authenticated sessions visiting `/` MUST redirect to `/library`. Unauthenticated sessions MUST see the marketing/login home. Manifest shortcuts MAY keep Search and Library; they MUST NOT designate Popular as the primary launch destination.
 
 #### Scenario: Manifest start URL
 - **WHEN** the production `manifest.webmanifest` is inspected
-- **THEN** `start_url` is `/library`
+- **THEN** `start_url` is `/`
 
 ### Requirement: Title tiles show posters when API provides them
 When a title payload includes a poster URL that begins with `http`, the web UI MUST render that image on library and search/discovery tiles (not a perpetual skeleton and not initials-only while a valid poster URL is present).

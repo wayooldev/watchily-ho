@@ -72,12 +72,23 @@ test("legacy /popular redirects to /search", async ({ page }) => {
   });
 });
 
-test("PWA manifest starts at My Library", async ({ request }) => {
+test("PWA manifest starts at the landing", async ({ request }) => {
   const res = await request.get("/manifest.webmanifest");
   expect(res.status()).toBe(200);
   const body = await res.json();
-  expect(body.start_url).toBe("/library");
+  expect(body.start_url).toBe("/");
   expect(JSON.stringify(body.shortcuts ?? [])).not.toMatch(/\/popular/);
+});
+
+test("signed-out library opens the landing", async ({ page }) => {
+  await page.goto("/library");
+  await expect(page).toHaveURL(/\/?$/, { timeout: PAGE_TIMEOUT });
+  await expect(
+    page.getByRole("heading", {
+      name: /find where to watch every title/i,
+    }),
+  ).toBeVisible({ timeout: PAGE_TIMEOUT });
+  await expect(page.getByText(/^sign in$/i)).toHaveCount(0);
 });
 
 test("protected API returns 401 when signed out", async ({ request }) => {

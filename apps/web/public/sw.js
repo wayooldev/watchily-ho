@@ -7,7 +7,7 @@
  * TV / *-standalone: never intercepted
  */
 
-const VERSION = "v7-vite";
+const VERSION = "v8-vite";
 const SHELL_CACHE = `watchily-shell-${VERSION}`;
 const STATIC_CACHE = `watchily-static-${VERSION}`;
 const IMAGE_CACHE = `watchily-images-${VERSION}`;
