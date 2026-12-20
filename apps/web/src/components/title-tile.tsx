@@ -369,10 +369,12 @@ export function TitleTile({
   const t = useTranslations("common");
   const { reduceMotion } = useTvMode();
   const [posterLoaded, setPosterLoaded] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
   const pending = title.sources === undefined && !title.poster && !title.name;
   const posterUrl = usablePosterUrl(title.poster);
   useEffect(() => {
     setPosterLoaded(false);
+    setPosterFailed(false);
   }, [posterUrl]);
   const subSources = title.sources
     ? dedupeSubscriptionSourcesByBrand(title.sources)
@@ -419,16 +421,16 @@ export function TitleTile({
           className="absolute inset-0 z-0 block"
           aria-label={title.name || t("loading")}
         >
-          {(pending || (posterUrl && !posterLoaded)) && (
+          {(pending || (posterUrl && !posterFailed && !posterLoaded)) && (
             <div
               className="absolute inset-0 z-[1] animate-pulse bg-gradient-to-br from-white/15 via-white/5 to-white/10"
               aria-hidden
             />
           )}
-          {pending ? null : posterUrl ? (
+          {pending ? null : posterUrl && !posterFailed ? (
             <Image
               src={posterUrl}
-              alt={title.name}
+              alt=""
               fill
               className={`object-cover transition-all duration-300 group-hover:scale-105 ${
                 posterLoaded ? "opacity-100" : "opacity-0"
@@ -437,8 +439,15 @@ export function TitleTile({
               unoptimized
               loading="lazy"
               decoding="async"
-              onLoad={() => setPosterLoaded(true)}
-              onError={() => setPosterLoaded(true)}
+              onLoad={(event) => {
+                if (event.currentTarget.naturalWidth > 0) {
+                  setPosterLoaded(true);
+                }
+              }}
+              onError={() => {
+                setPosterFailed(true);
+                setPosterLoaded(true);
+              }}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-muted-foreground">

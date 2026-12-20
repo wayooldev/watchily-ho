@@ -216,6 +216,15 @@ test.describe("Library + Search (authenticated)", () => {
 
     const tile = page.locator(`a[href="/title/${SEED_TITLE_ID}"]`).first();
     await expect(tile).toBeVisible({ timeout: 60_000 });
+    const poster = tile.locator("img").first();
+    await expect(poster).toBeVisible({ timeout: 60_000 });
+    await expect
+      .poll(
+        async () =>
+          poster.evaluate((img) => (img as HTMLImageElement).naturalWidth),
+        { timeout: 30_000 },
+      )
+      .toBeGreaterThan(0);
   });
 
   test("title detail paints poster after enrich", async ({ page, request }) => {
@@ -252,6 +261,13 @@ test.describe("Library + Search (authenticated)", () => {
     await expect(poster).toBeVisible({ timeout: 60_000 });
     const src = await poster.getAttribute("src");
     expect(src).toMatch(/^https?:\/\//);
+    await expect
+      .poll(
+        async () =>
+          poster.evaluate((img) => (img as HTMLImageElement).naturalWidth),
+        { timeout: 30_000 },
+      )
+      .toBeGreaterThan(0);
 
     await page.screenshot({
       path: "qa-screenshots/e2e-title-poster.png",

@@ -2,12 +2,13 @@
  * Watchily service worker (PWA) — Vite build.
  * Navigations: network-first → cached shell → offline.html
  * Hashed /assets: cache-first
- * Images: stale-while-revalidate
+ * Same-origin images: stale-while-revalidate
+ * Cross-origin posters: never intercepted (CSP connect-src blocks SW fetch)
  * API GET: network-first with cache fallback
  * TV / *-standalone: never intercepted
  */
 
-const VERSION = "v8-vite";
+const VERSION = "v9-vite";
 const SHELL_CACHE = `watchily-shell-${VERSION}`;
 const STATIC_CACHE = `watchily-static-${VERSION}`;
 const IMAGE_CACHE = `watchily-images-${VERSION}`;
@@ -216,7 +217,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (isImageRequest(request, url)) {
+  // Poster CDNs (TMDB, etc.) are allowed by img-src, but SW fetch() is a
+  // connect and production CSP connect-src does not include those hosts.
+  // Intercepting them makes every PWA tile poster fail to paint.
+  if (sameOrigin && isImageRequest(request, url)) {
     event.respondWith(
       staleWhileRevalidate(request, IMAGE_CACHE, IMAGE_CACHE_LIMIT),
     );

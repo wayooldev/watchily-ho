@@ -140,3 +140,12 @@ describe("PWA unsigned launch", () => {
     );
   });
 });
+
+describe("PWA poster images", () => {
+  test("service worker leaves cross-origin posters to the browser", () => {
+    const sw = readRepo("apps/web/public/sw.js");
+    expect(sw).toContain('const VERSION = "v9-vite"');
+    expect(sw).toContain("if (sameOrigin && isImageRequest(request, url))");
+    expect(sw).not.toMatch(/if \(isImageRequest\(request, url\)\)/);
+  });
+});
