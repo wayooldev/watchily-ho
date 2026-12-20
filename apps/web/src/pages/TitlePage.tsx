@@ -95,6 +95,7 @@ export function TitlePage() {
   const [title, setTitle] = useState<UnifiedTitle | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [posterLoaded, setPosterLoaded] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -106,6 +107,7 @@ export function TitlePage() {
     setTitle(null);
     setError(null);
     setPosterLoaded(false);
+    setPosterFailed(false);
     (async () => {
       try {
         const token = await getToken();
@@ -212,16 +214,23 @@ export function TitlePage() {
       <BackButton />
       <div className="mt-4 grid gap-8 md:grid-cols-[240px_1fr]">
         <div className="relative aspect-2/3 overflow-hidden rounded-xl border border-white/10 bg-muted">
-          {!posterLoaded ? (
+          {!posterLoaded && !posterFailed ? (
             <div className="absolute inset-0 animate-pulse bg-white/10" />
           ) : null}
-          {posterUrl ? (
+          {posterUrl && !posterFailed ? (
             <img
               src={posterUrl}
               alt={title.name}
               className="h-full w-full object-cover"
-              onLoad={() => setPosterLoaded(true)}
-              onError={() => setPosterLoaded(true)}
+              onLoad={(event) => {
+                if (event.currentTarget.naturalWidth > 0) {
+                  setPosterLoaded(true);
+                }
+              }}
+              onError={() => {
+                setPosterFailed(true);
+                setPosterLoaded(true);
+              }}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-3xl font-bold text-muted-foreground">

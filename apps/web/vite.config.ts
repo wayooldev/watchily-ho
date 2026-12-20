@@ -59,5 +59,17 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    preview: {
+      headers: {
+        "Content-Security-Policy":
+          "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; connect-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://api.clerk.com wss://*.clerk.accounts.dev wss://*.clerk.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io https://api.watchily.wayool.com https://*.posthog.com https://us.i.posthog.com https://eu.i.posthog.com https://fonts.googleapis.com https://fonts.gstatic.com http://127.0.0.1:8080 http://localhost:8080; frame-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com; upgrade-insecure-requests",
+      },
+      proxy: {
+        "/api": {
+          target: proxyTarget,
+          changeOrigin: true,
+        },
+      },
+    },
   };
 });
