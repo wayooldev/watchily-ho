@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 
 const PAGE_TIMEOUT = 30_000;
 
@@ -12,20 +12,46 @@ test("landing page loads for signed-out visitors", async ({ page }) => {
   await expect(
     page.getByText(/sign in and pick your streaming services/i),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: /sign in/i }).first()).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /email/i })).toBeVisible({
+    timeout: PAGE_TIMEOUT,
+  });
+  await expect(
+    page.getByRole("button", { name: /^(sign in|iniciar sesión)$/i }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^(english|spanish|inglés|español)$/i }),
+  ).toHaveCount(0);
 });
 
-test("Spanish copy is available via locale toggle", async ({ page }) => {
+test("Spanish copy is available from stored locale", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("watchily.locale", "es");
+  });
   await page.goto("/");
-  await page.getByRole("button", { name: /spanish|español/i }).click();
   await expect(
     page.getByRole("heading", {
       name: /encuentra dónde ver cada título/i,
     }),
   ).toBeVisible({ timeout: PAGE_TIMEOUT });
+  await expect(page.getByRole("textbox", { name: /email/i })).toBeVisible({
+    timeout: PAGE_TIMEOUT,
+  });
   await expect(
-    page.getByRole("button", { name: /iniciar sesión/i }).first(),
-  ).toBeVisible();
+    page.getByRole("button", { name: /^(sign in|iniciar sesión)$/i }),
+  ).toHaveCount(0);
+});
+
+test("mobile web shows the PWA install banner", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    baseURL,
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(
+    page.getByRole("dialog", { name: /install watchily|instalar watchily/i }),
+  ).toBeVisible({ timeout: PAGE_TIMEOUT });
+  await context.close();
 });
 
 test("search page exposes a search form", async ({ page }) => {

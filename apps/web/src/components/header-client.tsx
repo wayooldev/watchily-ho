@@ -2,8 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useLocale, useTranslations } from "next-intl";
-import { setLocale } from "@/i18n";
+import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
 import { Search, LogOut, Settings, Film, Library, Menu, X } from "lucide-react";
@@ -38,19 +37,7 @@ export function HeaderClient({
 }) {
   const pathname = usePathname();
   const t = useTranslations("common");
-  const locale = useLocale();
   const { signOut } = useClerk();
-  const localeToggle = (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="h-9 px-2 text-muted-foreground hover:text-foreground"
-      onClick={() => setLocale(locale === "es" ? "en" : "es")}
-    >
-      {locale === "es" ? t("english") : t("spanish")}
-    </Button>
-  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
 
@@ -135,7 +122,6 @@ export function HeaderClient({
                   <Settings className="size-4" />
                 </Link>
               </Button>
-              {localeToggle}
               {signInSlot}
               <Button
                 variant="ghost"
@@ -150,7 +136,6 @@ export function HeaderClient({
             </nav>
 
             <div className="ml-auto flex items-center gap-1 md:hidden">
-              {localeToggle}
               <Button
                 asChild
                 variant="ghost"
@@ -214,7 +199,6 @@ export function HeaderClient({
                 </div>
               ))}
             </div>
-            {localeToggle}
             {signInSlot}
           </div>
         )}

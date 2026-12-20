@@ -7,7 +7,7 @@
  * TV / *-standalone: never intercepted
  */
 
-const VERSION = "v6-vite";
+const VERSION = "v7-vite";
 const SHELL_CACHE = `watchily-shell-${VERSION}`;
 const STATIC_CACHE = `watchily-static-${VERSION}`;
 const IMAGE_CACHE = `watchily-images-${VERSION}`;
@@ -139,6 +139,24 @@ async function cacheFirst(request, cacheName) {
   return response;
 }
 
+async function networkFirstManifest(request) {
+  const cache = await caches.open(STATIC_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      cache.put(request, response.clone());
+    }
+    return response;
+  } catch {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    return new Response("Offline", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+}
+
 async function staleWhileRevalidate(request, cacheName, limit) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
@@ -185,6 +203,11 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstNavigation(request));
+    return;
+  }
+
+  if (sameOrigin && url.pathname === "/manifest.webmanifest") {
+    event.respondWith(networkFirstManifest(request));
     return;
   }
 
