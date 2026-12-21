@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "bun run build",
+  "buildCommand": "bunx bun@1.5.0 run build",
   "outputDirectory": "dist",
-  "installCommand": "cd ../.. && bun install --frozen-lockfile",
+  "installCommand": "cd ../.. && bunx bun@1.5.0 install --frozen-lockfile",
   "headers": [
     {
       "source": "/(.*)",

@@ -43,17 +43,17 @@
     "newList": "New list",
     "newList": "New list",
     "listActions": "List actions",
-    "closeMenuLabel": "Close menu"
-    ,"like": "Like"
-    ,"unlike": "Unlike"
-    ,"createListError": "Could not create list."
-    ,"addListError": "Could not add title to list."
-    ,"removeListError": "Could not remove title from list."
-    ,"updateLikeError": "Could not update like."
-    ,"updateStatusError": "Could not update watch status."
-    ,"renameListError": "Could not rename list."
-    ,"deleteListError": "Could not delete list."
-    ,"deleteListConfirm": "Delete this list? Titles are not removed — only the list is deleted."
+    "closeMenuLabel": "Close menu",
+    "like": "Like",
+    "unlike": "Unlike",
+    "createListError": "Could not create list.",
+    "addListError": "Could not add title to list.",
+    "removeListError": "Could not remove title from list.",
+    "updateLikeError": "Could not update like.",
+    "updateStatusError": "Could not update watch status.",
+    "renameListError": "Could not rename list.",
+    "deleteListError": "Could not delete list.",
+    "deleteListConfirm": "Delete this list? Titles are not removed — only the list is deleted."
   },
   "home": {
     "title": "Find where to watch every title",
@@ -107,11 +107,11 @@
     "noMatch": "This list is empty or no titles match your filters.",
     "noResultsFor": "No results for “{query}”",
     "resultsFor": "{count, plural, =1 {# result} other {# results}} for “{query}”",
-    "platformCount": "{active}/{total} platforms"
-    ,"markWatching": "Mark as watching"
-    ,"removeWatching": "Remove from watching"
-    ,"markFinished": "Mark as finished"
-    ,"removeFinished": "Remove from finished"
+    "platformCount": "{active}/{total} platforms",
+    "markWatching": "Mark as watching",
+    "removeWatching": "Remove from watching",
+    "markFinished": "Mark as finished",
+    "removeFinished": "Remove from finished"
   },
   "lists": {
     "add": "Add",
@@ -144,8 +144,8 @@
     "providerDescription": "Select the platforms you subscribe to so we can show where each title is available.",
     "saved": "Saved.",
     "saving": "Saving…",
-    "savedToast": "Settings saved."
-    ,"saveError": "Could not save settings."
+    "savedToast": "Settings saved.",
+    "saveError": "Could not save settings."
   },
   "title": {
     "notFound": "Title not found",

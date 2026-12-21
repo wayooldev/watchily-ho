@@ -1,32 +1,20 @@
-# React + TypeScript + Vite
+# Watchily web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Vite + React SPA in `apps/web`. Bun 1.5.0 is the local and CI toolchain.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From `apps/web`:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+bun run dev          # Vite dev server
+bun run typecheck    # bun check
+bun run lint         # bun lint, using .oxlintrc.json
+bun run test         # bun test
+bun run build        # bun check && vite build
+bun fmt              # formatter, using the repo .prettierrc
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+From the repo root, the same gates are `bun run --cwd apps/web typecheck`, `lint`, `test`, and `build`.
+
+Type-aware lint stays off. The editor still uses the TypeScript language server.

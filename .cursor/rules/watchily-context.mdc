@@ -7,7 +7,7 @@ alwaysApply: true
 # Watchily - Contexto del proyecto
 
 ## Stack actual (cutover)
-- **Frontend**: Vite + Bun + `@clerk/react` en `apps/web` → Vercel (`https://watchily.wayool.com`). Root Directory del proyecto: `apps/web`.
+- **Frontend**: Vite + Bun 1.5.0 + `@clerk/react` en `apps/web` → Vercel (`https://watchily.wayool.com`). Root Directory del proyecto: `apps/web`. Typecheck `bun check`, lint `bun lint`, unit `bun test`, format `bun fmt`.
 - **API**: Go en Hetzner → `https://api.watchily.wayool.com` (nginx TLS). Compose: `deploy/watchily/`.
 - **DB**: Postgres en VPS (`shared-postgres`, DB `watchily`). Neon queda como backup/rollback.
 - **Jobs**: Go worker + Redis `watchily-redis` (no Inngest/Upstash en el path de producción).
@@ -22,7 +22,7 @@ alwaysApply: true
 - **URL producción**: https://watchily.wayool.com
 - Env frontend: `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_SIGN_IN_URL`, `VITE_CLERK_SIGN_UP_URL`, `VITE_SITE_URL` (sin `DATABASE_URL` / secrets).
 - Rewrite `/api/:path*` → `https://api.watchily.wayool.com/api/:path*`
-- Los deploys del proyecto usan `apps/web` (`bun run build` → `dist`). Install desde monorepo: `cd ../.. && bun install` (Bun workspaces; un `bun.lock` en raíz).
+- Los deploys del proyecto usan `apps/web` (`bunx bun@1.5.0 run build` → `bun check && vite build` → `dist`). Install desde monorepo: `cd ../.. && bunx bun@1.5.0 install --frozen-lockfile` (Bun workspaces; un `bun.lock` en raíz).
 - **Regla de deployment**: `.cursor/rules/deployment-verification.mdc` — build OK; tras push/`vercel deploy` confirmar ● Ready.
 
 ## GitHub

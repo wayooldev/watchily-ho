@@ -26,7 +26,7 @@ Bingely combina datos de Watchmode y Streaming Availability para mostrar disponi
 
 App tipo JustWatch: descubre dónde ver películas y series en streaming.
 
-- **Web**: Vite + Bun + React + Tailwind (`apps/web`) en Vercel
+- **Web**: Vite + Bun 1.5.0 + React + Tailwind (`apps/web`) en Vercel
 - **API**: Go en Hetzner (`apps/api`) en `https://api.watchily.wayool.com`
 - **Auth**: Clerk (Bearer JWT + webhook)
 - **DB / jobs**: Postgres + Redis en VPS (`deploy/watchily/`)
@@ -39,7 +39,7 @@ Auth/clientes: [`docs/auth-and-clients.md`](docs/auth-and-clients.md). Cutover: 
 Igual que Passward / TravelPanda: dos terminales desde la raíz del repo.
 
 ```bash
-bun install   # Bun workspaces: raíz + apps/web (un solo bun.lock)
+bun install   # Bun 1.5.0; workspaces raíz + apps/web (un solo bun.lock)
 cp apps/web/.env.local.example apps/web/.env.local   # VITE_CLERK_*
 cp apps/api/.env.example apps/api/.env               # DATABASE_URL=…@db.wayool.com… + Clerk
 ```
@@ -55,7 +55,7 @@ Nunca pongas `DATABASE_URL`, `CLERK_SECRET_KEY` ni webhook secrets en Vercel fro
 
 ## Deploy
 
-1. **Vercel** proyecto `watchily-ho`, Root Directory `apps/web`, build `bun run build`, output `dist`.
+1. **Vercel** proyecto `watchily-ho`, Root Directory `apps/web`, install `bunx bun@1.5.0 install --frozen-lockfile`, build `bunx bun@1.5.0 run build` (`bun check && vite build`), output `dist`.
 2. Rewrite `/api/*` → `https://api.watchily.wayool.com/api/*`.
 3. **VPS** `/opt/watchily`: compose (`watchily-api` + `watchily-redis` en red `postgres_default`) + certbot/nginx.
 4. Clerk: allowed origins + redirect URLs + webhook `https://api.watchily.wayool.com/api/webhooks/clerk`.
@@ -82,7 +82,8 @@ Nunca pongas `DATABASE_URL`, `CLERK_SECRET_KEY` ni webhook secrets en Vercel fro
 
 - Playwright: `npm run test:e2e` (Vite → Go). Auth suite needs `.env.test` (see `.env.test.example`).
 - Go unit: `npm run test:unit:api`
-- Web unit: `npm run test:unit`
+- Web unit: `bun run --cwd apps/web test` (`bun test`)
+- Web typecheck / lint / format: `bun run --cwd apps/web typecheck` (`bun check`), `bun run --cwd apps/web lint` (`bun lint`), `bun fmt`
 - Lighthouse CI against Vite preview (`.github/workflows/lighthouse.yml`)
 - CodeQL (`.github/workflows/codeql.yml`)
 - Ops (SLOs, health, uptime, k6): [`docs/OPS.md`](docs/OPS.md)

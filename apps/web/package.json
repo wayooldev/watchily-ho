@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "typecheck": "tsc -b --pretty false",
-    "lint": "oxlint",
+    "build": "bun check && vite build",
+    "typecheck": "bun check",
+    "lint": "bun lint",
     "preview": "vite preview",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
     "smoke:k6": "k6 run ../../scripts/k6/smoke-health.js && k6 run ../../scripts/k6/smoke-routes.js"
   },
   "dependencies": {
@@ -47,17 +47,16 @@
   "devDependencies": {
     "@sentry/vite-plugin": "^4.6.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
-    "oxlint": "^1.94.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
-    "vite": "^8.4.0",
-    "vitest": "^5.1.2"
+    "vite": "^8.4.0"
   },
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   }
 }
