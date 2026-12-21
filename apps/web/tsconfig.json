@@ -2,6 +2,19 @@
   "files": [],
   "references": [
     { "path": "./tsconfig.app.json" },
-    { "path": "./tsconfig.node.json" }
-  ]
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.test.json" }
+  ],
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "next/link": ["./src/shims/next-link.tsx"],
+      "next/navigation": ["./src/shims/next-navigation.ts"],
+      "next/image": ["./src/shims/next-image.tsx"],
+      "next/script": ["./src/shims/next-script.tsx"],
+      "next-intl": ["./src/shims/next-intl.tsx"],
+      "next-intl/server": ["./src/shims/next-intl-server.ts"],
+      "next": ["./src/shims/next-empty.ts"]
+    }
+  }
 }

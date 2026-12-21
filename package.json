@@ -2,7 +2,7 @@
   "name": "watchily-ho",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "workspaces": ["apps/web"],
   "scripts": {
     "dev": "bun run --cwd apps/web dev",
@@ -27,7 +27,7 @@
   },
   "lint-staged": {
     "apps/web/src/**/*.{ts,tsx}": [
-      "prettier --write"
+      "bun fmt"
     ]
   },
   "devDependencies": {
@@ -37,7 +37,6 @@
     "dotenv": "^18.0.5",
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0",
-    "prettier": "^3.8.3",
     "typescript": "^5",
     "vercel": "^50"
   }

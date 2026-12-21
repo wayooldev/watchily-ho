@@ -36,8 +36,7 @@ type LibraryBootResponse = {
   prefs?: { statusFilter?: string; titleSort?: string };
   lists?: BootList[];
   statuses?:
-    | Record<string, string>
-    | Array<{ title_id: string; status: string }>;
+    Record<string, string> | Array<{ title_id: string; status: string }>;
   selectedProviders?: string[];
   titles?: Record<string, UnifiedTitle>;
 };

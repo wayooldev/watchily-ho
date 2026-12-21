@@ -54,8 +54,7 @@ interface SAShow {
 }
 
 type SaTransport =
-  | { mode: "direct"; key: string }
-  | { mode: "rapidapi"; key: string };
+  { mode: "direct"; key: string } | { mode: "rapidapi"; key: string };
 
 function resolveSaTransport(): SaTransport {
   const direct = env.MOVIEOFTHENIGHT_API_KEY;
@@ -133,11 +132,7 @@ function mapSAShowToUnified(
           currency: opt.price?.currency,
           url: opt.link,
           quality: opt.quality?.toUpperCase() as
-            | "SD"
-            | "HD"
-            | "UHD"
-            | "4K"
-            | undefined,
+            "SD" | "HD" | "UHD" | "4K" | undefined,
         });
       }
     }

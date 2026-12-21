@@ -10,7 +10,7 @@ Documento de decisión. Web: Vite + Clerk React. API: Go en Hetzner. Clientes na
 | Postgres | **VPS** `shared-postgres` DB `watchily` (Neon quedó como backup/rollback) |
 | API | **Go** en `https://api.watchily.wayool.com` |
 | Jobs | Go worker + Redis (`watchily-redis`) |
-| Frontend | **Vite + Bun** en Vercel (`https://watchily.wayool.com`), rewrite `/api` → Go |
+| Frontend | **Vite + Bun 1.5.0** en Vercel (`https://watchily.wayool.com`), rewrite `/api` → Go |
 
 No Expo. No Neon Auth. Secrets (`CLERK_SECRET_KEY`, webhook, provider keys, `DATABASE_URL`) viven en el VPS, no en el frontend Vercel.
 
@@ -49,6 +49,7 @@ Reuse `:core:network`, `:core:auth`, `:core:model` from `apps/android`. Claim pa
 |------|------|
 | Go unit | `go test ./...` en `apps/api` |
 | Frontend unit | `bun test` en `apps/web` |
+| Frontend typecheck / lint / format | `bun check` / `bun lint` / `bun fmt` en `apps/web` |
 | E2E | Playwright against Vite + Go (Clerk test user) |
 | Credenciales | `.env.test` (gitignored) |
 

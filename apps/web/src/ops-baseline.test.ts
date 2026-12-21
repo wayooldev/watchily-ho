@@ -62,6 +62,20 @@ describe("vercel security headers", () => {
       ]),
     );
   });
+
+  test("Vercel install and build run Bun 1.5.0 through the helper", () => {
+    const config = JSON.parse(readRepo("apps/web/vercel.json")) as {
+      installCommand: string;
+      buildCommand: string;
+    };
+    expect(config.installCommand).toBe(
+      "cd ../.. && bash scripts/vercel-bun.sh install --frozen-lockfile",
+    );
+    expect(config.buildCommand).toBe(
+      "bash ../../scripts/vercel-bun.sh run build",
+    );
+    expect(readRepo("scripts/vercel-bun.sh")).toContain('PIN="1.5.0"');
+  });
 });
 
 describe("docs/OPS.md", () => {
