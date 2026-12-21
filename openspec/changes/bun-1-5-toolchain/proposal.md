@@ -5,7 +5,7 @@ The machine already runs Bun 1.5.0, and the repo still pins 1.4.5 in `packageMan
 ## What Changes
 
 - Pin Bun **1.5.0** everywhere the JS toolchain runs: root `packageManager`, `apps/web` `engines.bun`, and the CI, e2e, and Lighthouse workflows.
-- Make Bun 1.5.0 the Vercel install and build runtime for `apps/web`. The current production deploy still installs with Bun 1.4.4. Pin `bunx bun@1.5.0` on both `installCommand` and `buildCommand` so the Vercel build uses the same binary as local and CI. This app is a static Vite deploy, so `bunVersion` for Functions stays unused.
+- Make Bun 1.5.0 the Vercel install and build runtime for `apps/web`. The current production deploy still installs with Bun 1.4.4. Pin both `installCommand` and `buildCommand` through `scripts/vercel-bun.sh` so the Vercel build uses the same binary as local and CI. This app is a static Vite deploy, so `bunVersion` for Functions stays unused.
 - Switch local scripts and CI frontend gates to the Bun 1.5 toolchain:
   - typecheck: `bun check` (keep the `typescript` package for the editor language server)
   - lint: `bun lint`, reading the existing `apps/web/.oxlintrc.json` and keeping the current warning set

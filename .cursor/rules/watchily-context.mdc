@@ -22,7 +22,7 @@ alwaysApply: true
 - **URL producción**: https://watchily.wayool.com
 - Env frontend: `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_SIGN_IN_URL`, `VITE_CLERK_SIGN_UP_URL`, `VITE_SITE_URL` (sin `DATABASE_URL` / secrets).
 - Rewrite `/api/:path*` → `https://api.watchily.wayool.com/api/:path*`
-- Los deploys del proyecto usan `apps/web` (`bunx bun@1.5.0 run build` → `bun check && vite build` → `dist`). Install desde monorepo: `cd ../.. && bunx bun@1.5.0 install --frozen-lockfile` (Bun workspaces; un `bun.lock` en raíz).
+- Los deploys del proyecto usan `apps/web` (`bash ../../scripts/vercel-bun.sh run build` → `bun check && vite build` → `dist`). Install desde monorepo: `cd ../.. && bash scripts/vercel-bun.sh install --frozen-lockfile` (Bun workspaces; un `bun.lock` en raíz). El helper usa Bun 1.5.0 y, si el contenedor trae otra versión, instala ese release con npm.
 - **Regla de deployment**: `.cursor/rules/deployment-verification.mdc` — build OK; tras push/`vercel deploy` confirmar ● Ready.
 
 ## GitHub

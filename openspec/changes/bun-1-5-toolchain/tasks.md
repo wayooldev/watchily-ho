@@ -2,7 +2,7 @@
 
 - [x] 1.1 Set root `packageManager` to `bun@1.5.0` and `apps/web` `engines.bun` to `>=1.5.0`, and verify both files show the new pin
 - [x] 1.2 Set `bun-version: "1.5.0"` in `.github/workflows/ci.yml`, `e2e.yml`, and `lighthouse.yml`, and verify those three workflows no longer name 1.4.5
-- [x] 1.3 Pin `apps/web/vercel.json` `installCommand` and `buildCommand` to `bunx bun@1.5.0`, and verify both commands name 1.5.0
+- [x] 1.3 Pin `apps/web/vercel.json` `installCommand` and `buildCommand` to `scripts/vercel-bun.sh` for Bun 1.5.0, and verify both commands name that helper
 
 ## 2. Built-in check, lint, and test
 
