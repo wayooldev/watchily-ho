@@ -28,7 +28,7 @@ On Vercel, pin both install and build, because the container Bun is not 1.5.0 an
 - `installCommand`: `cd ../.. && bash scripts/vercel-bun.sh install --frozen-lockfile`
 - `buildCommand`: `bash ../../scripts/vercel-bun.sh run build`
 
-`scripts/vercel-bun.sh` runs the host Bun when it is already 1.5.0. Otherwise it installs `bun@1.5.0` with npm into a temp directory and executes that binary. The preview deploy showed that `bunx bun@1.5.0` downloaded the package and then exited 1 with no Bun output, so the helper avoids `bunx`. `bunVersion` stays unset; this project does not run Vercel Functions on Bun.
+`scripts/vercel-bun.sh` runs the host Bun when it is already 1.5.0. Otherwise it installs Bun 1.5.0 from bun.sh into a temp directory and executes that binary. The first preview showed that `bunx bun@1.5.0` downloaded the package and then exited 1 with no Bun output. The next preview showed the Vercel Bun install step has host Bun 1.4.4 and no `npm` on `PATH`, so the helper uses the official installer. `bunVersion` stays unset; this project does not run Vercel Functions on Bun.
 
 ### 2. Keep the existing script names and point them at the built-in commands
 
@@ -77,7 +77,7 @@ Update `README.md`, `docs/auth-and-clients.md`, and `.cursor/rules/watchily-cont
 
 ## Risks / Trade-offs
 
-- [Vercel `bunx bun@1.5.0` exits 1 after downloading the package] → Run install and build through `scripts/vercel-bun.sh`, which installs Bun 1.5.0 with npm when needed, then read the next deploy log for `vercel-bun: using bun 1.5.0`, `bun install v1.5.0`, and a successful `bun check`.
+- [Vercel `bunx bun@1.5.0` exits 1 after downloading the package] → Run install and build through `scripts/vercel-bun.sh`, which installs Bun 1.5.0 from bun.sh when the host Bun is not 1.5.0, then read the next deploy log for `vercel-bun: using bun 1.5.0`, `bun install v1.5.0`, and a successful `bun check`.
 - [`bun lint` runs the `lint` script instead of the linter] → Set `"lint": "bun lint"`. Inside the script, `bun lint` is the linter. Do not add `check` or `fmt` scripts.
 - [`bun test` misses `@/` because `tsconfig.json` is solution-style] → Copy the `tsconfig.app.json` path aliases onto `apps/web/tsconfig.json`; verify the eight current unit files pass.
 - [`bun check` follows TypeScript 7.1 while the editor uses ~7.0.2] → CI and the build script use `bun check`. If 7.1 reports a new error, fix the source; do not fall back to `tsc` in CI.

@@ -55,7 +55,7 @@ Nunca pongas `DATABASE_URL`, `CLERK_SECRET_KEY` ni webhook secrets en Vercel fro
 
 ## Deploy
 
-1. **Vercel** proyecto `watchily-ho`, Root Directory `apps/web`, install `bash scripts/vercel-bun.sh install --frozen-lockfile`, build `bash ../../scripts/vercel-bun.sh run build` (`bun check && vite build`), output `dist`. The helper runs Bun 1.5.0, installing that release with npm when the container Bun is a different version.
+1. **Vercel** proyecto `watchily-ho`, Root Directory `apps/web`, install `bash scripts/vercel-bun.sh install --frozen-lockfile`, build `bash ../../scripts/vercel-bun.sh run build` (`bun check && vite build`), output `dist`. The helper runs Bun 1.5.0, installing that release from bun.sh when the container Bun is a different version.
 2. Rewrite `/api/*` → `https://api.watchily.wayool.com/api/*`.
 3. **VPS** `/opt/watchily`: compose (`watchily-api` + `watchily-redis` en red `postgres_default`) + certbot/nginx.
 4. Clerk: allowed origins + redirect URLs + webhook `https://api.watchily.wayool.com/api/webhooks/clerk`.

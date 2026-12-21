@@ -12,13 +12,12 @@ echo "vercel-bun: host bun ${host}, pin ${PIN}"
 if [[ "${host}" == "${PIN}" ]]; then
   BUN=(bun)
 else
-  DIR="${TMPDIR:-/tmp}/watchily-bun-${PIN}"
-  mkdir -p "${DIR}"
-  if [[ ! -x "${DIR}/node_modules/.bin/bun" ]]; then
-    echo "vercel-bun: installing bun@${PIN} with npm into ${DIR}"
-    npm install --no-save --no-audit --no-fund --prefix "${DIR}" "bun@${PIN}"
+  export BUN_INSTALL="${TMPDIR:-/tmp}/watchily-bun-home"
+  if [[ ! -x "${BUN_INSTALL}/bin/bun" ]]; then
+    echo "vercel-bun: installing bun ${PIN} from bun.sh into ${BUN_INSTALL}"
+    curl -fsSL https://bun.sh/install | bash -s "bun-v${PIN}"
   fi
-  BUN=("${DIR}/node_modules/.bin/bun")
+  BUN=("${BUN_INSTALL}/bin/bun")
 fi
 
 ver="$("${BUN[@]}" --version)"
